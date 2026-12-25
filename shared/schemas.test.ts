@@ -8,6 +8,7 @@ import {
   BUZZ_SECONDS_CHOICES,
   CHOICE_TEXT_MAX,
   FALSE_START_MS_CHOICES,
+  FREE_PLAY_SETTINGS,
   DEFAULT_SETTINGS,
   GENERATE_COUNT_MAX,
   GENERATE_COUNT_MIN,
@@ -599,6 +600,33 @@ describe('createRoomBodySchema', () => {
     expect(createRoomBodySchema.safeParse({ set: set(), settings: withoutStandings }).success).toBe(
       false,
     );
+  });
+});
+
+describe('a body for Free play (F186)', () => {
+  const bodies = [
+    { name: 'create room', schema: createRoomBodySchema, rest: { settings: FREE_PLAY_SETTINGS } },
+    { name: 'new game', schema: newGameBodySchema, rest: { keepScores: true } },
+  ];
+
+  it.each(bodies)('$name takes freePlay: true with no set', ({ schema, rest }) => {
+    expect(schema.parse({ freePlay: true, ...rest })).toEqual({ freePlay: true, ...rest });
+    expect(schema.safeParse({ freePlay: true }).success).toBe(false);
+  });
+
+  it.each(bodies)('$name refuses both, neither, and any other freePlay', ({ schema, rest }) => {
+    const both = schema.safeParse({ freePlay: true, set: set(), ...rest });
+    expect(both.error?.issues).toMatchObject([
+      { path: ['set'], message: 'Free play takes no question set' },
+    ]);
+    expect(schema.safeParse({ freePlay: true, set: null, ...rest }).success).toBe(false);
+    expect(schema.safeParse(rest).error?.issues).toMatchObject([{ path: ['set'] }]);
+    for (const freePlay of [false, null, 'true', 1]) {
+      expect(schema.safeParse({ freePlay, ...rest }).success, String(freePlay)).toBe(false);
+      expect(schema.safeParse({ freePlay, set: set(), ...rest }).success, String(freePlay)).toBe(
+        false,
+      );
+    }
   });
 });
 

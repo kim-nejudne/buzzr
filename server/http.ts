@@ -235,7 +235,7 @@ export function createApp({
         createRoom({
           code,
           hostTokenHash: hashHostToken(hostToken),
-          set: parsed.data.set,
+          set: parsed.data.set ?? null,
           settings: parsed.data.settings,
           now: clock(),
         }),
@@ -335,7 +335,7 @@ export function createApp({
         return;
       }
       const code = res.locals.code as string;
-      const { set, keepScores } = parsed.data;
+      const { set = null, keepScores } = parsed.data;
       const ack = dispatch(code, { type: 'host:newGame', set, keepScores });
       if (!ack.ok) {
         // Only FINAL takes a new game: a second request (Screen and remote racing) lands here.

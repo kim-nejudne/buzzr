@@ -285,16 +285,26 @@ export const roomSettingsSchema = z.object({
   freePlayPoints: z.literal(FREE_PLAY_POINTS_CHOICES),
 });
 
-export const createRoomBodySchema = z.object({
-  set: questionSetSchema,
-  settings: roomSettingsSchema,
-});
+/**
+ * A body that starts a game: `{set, …rest}`, or `{freePlay: true, …rest}` with no set (F186). Told
+ * apart by `freePlay`, so an error still names the field at fault.
+ */
+function gameBodySchema<T extends z.ZodRawShape>(rest: T) {
+  return z.discriminatedUnion('freePlay', [
+    z.object({ freePlay: z.undefined().optional(), set: questionSetSchema, ...rest }),
+    z.object({
+      freePlay: z.literal(true),
+      set: z.undefined({ error: 'Free play takes no question set' }).optional(),
+      ...rest,
+    }),
+  ]);
+}
+
+/** `POST /api/rooms`. */
+export const createRoomBodySchema = gameBodySchema({ settings: roomSettingsSchema });
 
 /** `PUT /api/rooms/:code/set`: a new game in the same room, after FINAL. */
-export const newGameBodySchema = z.object({
-  set: questionSetSchema,
-  keepScores: z.boolean(),
-});
+export const newGameBodySchema = gameBodySchema({ keepScores: z.boolean() });
 
 /** `POST /api/rooms/:code/pair`: the digits of a pairing PIN, nothing else (F70). */
 export const pairBodySchema = z.object({

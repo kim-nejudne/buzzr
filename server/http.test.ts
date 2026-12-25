@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
   ROOM_CHECK_RATE_LIMIT,
   ROOM_CHECK_RATE_LIMITED_ERROR,
   ROOM_CREATE_RATE_LIMIT,
@@ -78,6 +79,7 @@ function postRoom(
 }
 
 const validBody = { set: makeSet(), settings: DEFAULT_SETTINGS };
+const freePlayBody = { freePlay: true, settings: FREE_PLAY_SETTINGS };
 
 describe('POST /api/rooms', () => {
   it('creates a LOBBY room and returns 201 with {code, hostToken}', async () => {
@@ -95,6 +97,47 @@ describe('POST /api/rooms', () => {
     expect(room?.settings).toEqual(DEFAULT_SETTINGS);
     expect(room?.createdAt).toBe(T0);
     expect(room?.lastActivityAt).toBe(T0);
+  });
+
+  it('creates a Free play room from {freePlay: true, settings} (F186)', async () => {
+    const rooms = new InMemoryRoomStore();
+    const base = await listen({ rooms, clock: () => T0 });
+    const settings = { ...FREE_PLAY_SETTINGS, freePlayPoints: 10 };
+    const res = await postRoom(base, { ...freePlayBody, settings });
+    expect(res.status).toBe(201);
+    const { code, hostToken } = (await res.json()) as CreateRoomResponse;
+    const room = rooms.get(code)!;
+    expect(room).toMatchObject({ freePlay: true, phase: 'LOBBY', settings, createdAt: T0 });
+    expect(room.set).toMatchObject({ title: 'Free play', questions: [] });
+    expect(verifyHostToken(hostToken, room.hostTokenHash)).toBe(true);
+  });
+
+  it('refuses a body with both a set and freePlay, or neither, with 400 (F186)', async () => {
+    const rooms = new InMemoryRoomStore();
+    const base = await listen({ rooms });
+    const both = await postRoom(base, { ...freePlayBody, set: makeSet() });
+    expect(both.status).toBe(400);
+    expect(((await both.json()) as HttpErrorBody).error).toContain(
+      'Free play takes no question set',
+    );
+    for (const body of [
+      { settings: FREE_PLAY_SETTINGS },
+      { freePlay: false, settings: FREE_PLAY_SETTINGS },
+      { ...validBody, freePlay: false },
+      { freePlay: true },
+    ]) {
+      expect((await postRoom(base, body)).status, Object.keys(body).join()).toBe(400);
+    }
+    expect(rooms.size).toBe(0);
+  });
+
+  it('counts Free play rooms and set rooms against one rate limit (F186)', async () => {
+    const base = await listen({ clock: () => T0 });
+    for (let i = 0; i < ROOM_CREATE_RATE_LIMIT.max; i++) {
+      expect((await postRoom(base, i % 2 ? validBody : freePlayBody)).status).toBe(201);
+    }
+    expect((await postRoom(base, freePlayBody)).status).toBe(429);
+    expect((await postRoom(base, validBody)).status).toBe(429);
   });
 
   it('stores a choice question with its answer set to the correct choice, and drops stray choices', async () => {

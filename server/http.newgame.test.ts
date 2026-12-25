@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CREATE_ROOM_BODY_MAX_BYTES, ROOM_CODE_ALPHABET } from '../shared/constants.js';
+import {
+  CREATE_ROOM_BODY_MAX_BYTES,
+  DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
+  ROOM_CODE_ALPHABET,
+} from '../shared/constants.js';
 import type {
   HostView,
   HttpErrorBody,
   NewGameBody,
+  Phase,
   PlayerView,
   QuestionSet,
   ScreenView,
   View,
 } from '../shared/types.js';
 import { generateHostToken, hashHostToken } from './hostToken.js';
+import { createRoom } from './room.js';
 import {
   TOKEN,
   flush,
@@ -21,7 +28,7 @@ import {
   stopAll,
   type Harness,
 } from './test/sockets.js';
-import { T0, makeQuestion, makeRoom, makeSet } from './test/rooms.js';
+import { T0, makePlayer, makeQuestion, makeRoom, makeSet, withPlayers } from './test/rooms.js';
 
 afterEach(stopAll);
 
@@ -177,6 +184,111 @@ describe('PUT /api/rooms/:code/set', () => {
     expect(h.images.get('ABCD', 'old-img')).toBeDefined();
   });
 
+  describe('Free play (F186)', () => {
+    const freePlay = (keepScores = false): NewGameBody => ({ freePlay: true, keepScores });
+    const players = [
+      makePlayer('a', { score: 3 }),
+      makePlayer('b', { score: -1, connected: false }),
+    ];
+    const kept = {
+      wrongPenalty: true,
+      autoOpenBuzzers: true,
+      teams: 2,
+      copy: 'taglish',
+      freePlayPoints: 10,
+    } as const;
+
+    /** Room ABCD in FINAL, with two players, a kick and changed settings, in either mode. */
+    function endedIn(mode: 'set' | 'freePlay', scoreboardEvery: number, phase: Phase = 'FINAL') {
+      const room = createRoom({
+        code: 'ABCD',
+        hostTokenHash: hashHostToken(TOKEN),
+        set: mode === 'set' ? firstSet : null,
+        settings: { ...DEFAULT_SETTINGS, ...kept, scoreboardEvery },
+        now: T0,
+      });
+      return start({ room: { ...withPlayers(room, players), kickedIds: ['gone'], phase } });
+    }
+
+    it('switches a set room to Free play, and only the scoreboard interval changes', async () => {
+      const h = await endedIn('set', 3);
+      const before = h.rooms.get('ABCD')!;
+      const res = await put(h, freePlay());
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
+      const room = h.rooms.get('ABCD')!;
+      expect(room).toMatchObject({ freePlay: true, phase: 'LOBBY', kickedIds: ['gone'] });
+      expect(room.set).toMatchObject({ title: 'Free play', questions: [] });
+      expect(room.hostTokenHash).toBe(before.hostTokenHash);
+      expect(room.settings).toEqual({ ...before.settings, scoreboardEvery: 0 });
+      expect(room.settings.scoreboardEvery).toBe(FREE_PLAY_SETTINGS.scoreboardEvery);
+      expect(room.players).toEqual({
+        a: { ...players[0], score: 0 },
+        b: { ...players[1], score: 0 },
+      });
+    });
+
+    it('switches a Free play room to a set, and only the scoreboard interval changes', async () => {
+      const h = await endedIn('freePlay', 2);
+      const before = h.rooms.get('ABCD')!;
+      expect((await put(h, body())).status).toBe(200);
+      const room = h.rooms.get('ABCD')!;
+      expect(room).toMatchObject({ freePlay: false, phase: 'LOBBY', kickedIds: ['gone'] });
+      expect(room.set).toEqual(nextSet);
+      expect(room.settings).toEqual({ ...before.settings, scoreboardEvery: 5 });
+      expect(room.settings.scoreboardEvery).toBe(DEFAULT_SETTINGS.scoreboardEvery);
+      expect(Object.keys(room.players)).toEqual(['a', 'b']);
+    });
+
+    it("keeps the host's scoreboard interval when the mode stays the same", async () => {
+      for (const [mode, payload] of [
+        ['set', body()],
+        ['freePlay', freePlay()],
+      ] as const) {
+        const h = await endedIn(mode, 3);
+        expect((await put(h, payload)).status).toBe(200);
+        expect(h.rooms.get('ABCD')!.settings.scoreboardEvery, mode).toBe(3);
+        await stopAll();
+      }
+    });
+
+    it('keeps the scores with keepScores, each way', async () => {
+      for (const [mode, payload] of [
+        ['set', freePlay(true)],
+        ['freePlay', body(true)],
+      ] as const) {
+        const h = await endedIn(mode, 0);
+        expect((await put(h, payload)).status).toBe(200);
+        const scores = Object.values(h.rooms.get('ABCD')!.players).map((p) => p.score);
+        expect(scores, mode).toEqual([3, -1]);
+        await stopAll();
+      }
+    });
+
+    it('answers 409 outside FINAL and 400 to a set with freePlay, and changes nothing', async () => {
+      const early = await endedIn('set', 3, 'REVEAL');
+      expect((await put(early, freePlay())).status).toBe(409);
+      expect(early.rooms.get('ABCD')!.freePlay).toBe(false);
+      await stopAll();
+
+      const h = await endedIn('set', 3);
+      const both = await put(h, { ...body(), freePlay: true });
+      expect(both.status).toBe(400);
+      expect(await errorOf(both)).toContain('Free play takes no question set');
+      expect((await put(h, { keepScores: false })).status).toBe(400);
+      expect(h.rooms.get('ABCD')!).toMatchObject({ phase: 'FINAL', freePlay: false });
+    });
+
+    it("frees the old set's images and refuses any upload in Free play", async () => {
+      const h = await endedIn('set', 5);
+      expect((await upload(h, 'old-img')).status).toBe(201);
+      expect((await put(h, freePlay())).status).toBe(200);
+      expect(h.images.totalBytes).toBe(0);
+      expect((await upload(h, 'old-img')).status).toBe(404);
+      expect(h.images.totalBytes).toBe(0);
+    });
+  });
+
   describe('through the gateway', () => {
     /** Screen, a Screen holding the token, the Host remote and player a, joined, then End game. */
     async function endedTable() {
@@ -228,6 +340,20 @@ describe('PUT /api/rooms/:code/set', () => {
         expect(host.players.find((p) => p.id === 'a')?.score).toBe(keepScores ? 200 : 0);
         await stopAll();
       }
+    });
+
+    it('sends every device the Free play lobby, and the host can start and open a round', async () => {
+      const { h, sockets, host, player } = await endedTable();
+      const states = sockets.map(recordStates);
+      expect((await put(h, { freePlay: true, keepScores: false })).status).toBe(200);
+      await Promise.all(sockets.map(flush));
+      for (const seen of states) {
+        expect(seen.at(-1)).toMatchObject({ freePlay: true, phase: 'LOBBY', questionCount: 0 });
+      }
+      expect(await host.emitWithAck('host:start', {})).toEqual({ ok: true });
+      expect(await host.emitWithAck('host:open', {})).toEqual({ ok: true });
+      await flush(player);
+      expect(states[3]!.at(-1)).toMatchObject({ phase: 'OPEN', questionIndex: 0 });
     });
 
     it("never sends the new set's answers or host notes to Screen or Player views", async () => {

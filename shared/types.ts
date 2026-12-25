@@ -559,22 +559,20 @@ export interface ServerToClientEvents {
   'room:closed': (payload: { reason: string }) => void;
 }
 
+/** What a room plays: a question set, or Free play, which has none. Never both (F186). */
+export type GameChoice =
+  { freePlay?: undefined; set: QuestionSet } | { freePlay: true; set?: undefined };
+
 /** `POST /api/rooms` body and response. */
-export interface CreateRoomBody {
-  set: QuestionSet;
-  settings: RoomSettings;
-}
+export type CreateRoomBody = GameChoice & { settings: RoomSettings };
 
 export interface CreateRoomResponse {
   code: string;
   hostToken: string;
 }
 
-/** `PUT /api/rooms/:code/set` body: the next game's set, in FINAL only (DECISIONS F49). */
-export interface NewGameBody {
-  set: QuestionSet;
-  keepScores: boolean;
-}
+/** `PUT /api/rooms/:code/set` body: the next game, in FINAL only (DECISIONS F49, F186). */
+export type NewGameBody = GameChoice & { keepScores: boolean };
 
 /** `PUT /api/rooms/:code/set`, on success (200). */
 export interface NewGameResponse {

@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F186 — Create and switch Free play rooms over HTTP (2026-12-25)
+**What changed:**
+- `POST /api/rooms` takes `{freePlay: true, settings}` as well as `{set, settings}`, and `PUT /api/rooms/:code/set` takes `{freePlay: true, keepScores}` as well as `{set, keepScores}`. Both or neither is a 400. The create limit counts both kinds of room.
+- `CreateRoomBody` and `NewGameBody` share `GameChoice` (`shared/types.ts`); both schemas come from `gameBodySchema` (`shared/schemas.ts`).
+- `host:newGame` takes `set: null` for Free play. A switch of mode puts `scoreboardEvery` at the new mode's default (0 or 5); every other setting, the code, players and kicks stay.
+- Tests for both bodies, a bad mix, the shared limit, a switch each way, keepScores and refused uploads in `http.test.ts`, `http.newgame.test.ts` and `schemas.test.ts`.
+
+**Decisions:** the F186 rows dated 2026-12-25 in DECISIONS.md.
+
+**Notes for next session:**
+- The client's `createRoom` and `replaceSet` (`client/src/lib/api.ts`) already accept the Free play bodies through the shared types. Nothing in the UI sends them yet: F188 creates, F191 switches.
+- Until F187, the remote opened on a Free play room still shows the question-set controls.
+
+**How to try it:** `npm run dev`, then create a room with `FREE_PLAY_SETTINGS`:
+```
+curl -s localhost:3000/api/rooms -H 'content-type: application/json' -d '{"freePlay":true,"settings":{"wrongPenalty":false,"autoOpenBuzzers":false,"scoreboardEvery":0,"answerSeconds":0,"buzzSeconds":0,"falseStartMs":0,"showStandings":true,"teams":0,"choiceSeconds":10,"copy":"en","freePlayPoints":1}}'
+```
+
 ## F185 — Reducer: Free play rounds (2026-12-25)
 **What changed:**
 - `Room.freePlay`, `RoomSettings.freePlayPoints` (1, 5, 10 or 100; default 1) and `freePlay` on all three views. `createRoom({set: null})` makes a Free play room with an empty set titled "Free play".

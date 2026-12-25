@@ -487,7 +487,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F185 Reducer: Free play rounds
 
-- [ ] F186 Create and switch Free play rooms over HTTP
+- [x] F186 Create and switch Free play rooms over HTTP
 
 - [ ] F187 Host remote for Free play
 

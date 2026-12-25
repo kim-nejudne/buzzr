@@ -4,6 +4,8 @@
 
 import {
   COLLECTION_WINDOW_MS,
+  DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
   GAME_ENDED_ERROR,
   MAX_PLAYERS_PER_ROOM,
   NAME_TAKEN_ERROR,
@@ -23,6 +25,7 @@ import type {
   RoomSettings,
 } from '../shared/types.js';
 import { buzzGaps, inWindow, makeBuzz, rankOpening } from './fairness.js';
+import { freePlaySet } from './room.js';
 import { normaliseAnswer, typedGroups } from './typed.js';
 
 /** The error for an action the transitions table does not list for the current phase. */
@@ -110,7 +113,8 @@ export type Action =
   | { type: 'host:setTeam'; playerId: string; team: number }
   | { type: 'host:markTyped'; groups: string[] }
   | { type: 'host:pick'; questionIndex: number }
-  | { type: 'host:newGame'; set: QuestionSet; keepScores: boolean };
+  /** A null set is Free play (F186). */
+  | { type: 'host:newGame'; set: QuestionSet | null; keepScores: boolean };
 
 /**
  * Work for the gateway: `fx` is broadcast to the room's sockets; `schedule` dispatches `action`
@@ -349,7 +353,7 @@ function apply(room: Room, action: Action, now: number): ReduceResult {
     case 'host:pick':
       return hostPick(room, action);
     case 'host:newGame':
-      return hostNewGame(room, action);
+      return hostNewGame(room, action, now);
     default:
       return fail('Unknown action');
   }
@@ -1059,13 +1063,16 @@ function smallestTeam(players: readonly Player[], teams: number): number | null 
 }
 
 /**
- * FINAL → LOBBY with another set: the same code, players (disconnected ones too), kicks and
- * settings. Every per-game field starts again, so undo never reaches across games, and
- * `openingCounter` keeps counting up, so no timer of the last game can fire (DECISIONS F49).
+ * FINAL → LOBBY with another set, or Free play: the same code, players (disconnected ones too),
+ * kicks and settings. Only a switch between the two modes changes a setting: the scoreboard interval
+ * takes the new mode's default (DECISIONS F186). Every per-game field starts again, so undo never
+ * reaches across games, and `openingCounter` keeps counting up, so no timer of the last game can
+ * fire (DECISIONS F49).
  */
 function hostNewGame(
   final: Room,
   { set, keepScores }: Extract<Action, { type: 'host:newGame' }>,
+  now: number,
 ): ReduceResult {
   if (final.phase !== 'FINAL') return fail(WRONG_PHASE_ERROR);
   // Players who left in FINAL stayed only for the results (F161).
@@ -1084,12 +1091,15 @@ function hostNewGame(
   const carried = keepScores
     ? Object.fromEntries(Object.values(room.players).map((p) => [p.id, p.score]))
     : {};
+  const freePlay = set === null;
+  const { scoreboardEvery } = freePlay ? FREE_PLAY_SETTINGS : DEFAULT_SETTINGS;
   return done({
     ...scored,
     ...clearedQuestion,
     session: { ...room.session, gameNumber: room.session.gameNumber + 1, carried },
-    set,
-    freePlay: false,
+    set: set ?? freePlaySet(now),
+    freePlay,
+    settings: freePlay === room.freePlay ? room.settings : { ...room.settings, scoreboardEvery },
     phase: 'LOBBY',
     questionIndex: -1,
     judgements: [],
