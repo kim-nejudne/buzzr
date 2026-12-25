@@ -568,6 +568,18 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
   - *HTTP* table: add `PUT /api/admin/categories/:name/emoji` (admin-only, `{emoji: string | null}`). `GET /api/built-in-sets` also returns `categoryEmoji`.
   - *Architecture*: `built-in-sets.json` also holds `categoryEmoji`.
 
+- **Game night fixes (2026-12-26, F194–F198).** Proposed text:
+  - *Settings* and *Data model*: `scoreboardEvery` default 0 (never).
+  - *Final* (Screen, remote, phone) and *Data model*: remove the Tonight panel, list and line, and the session's `totals`, `players` and `carried`. "Game N" stays.
+  - *Set picker*: add "The search box stays in view while the list scrolls."
+  - *Player view* and *Host remote*: add "A one-line strip at the top names the category and level (the title without a category; 'Free play' in Free play). Hold it to read a long one in full."
+  - *Final*, Host remote and hosting Screen: add "After a built-in category: Easy, Medium and Hard, the finished one highlighted. A level starts a new game with scores kept; the finished one asks first."
+- **Multiple choice (2026-12-26, F199–F203).** Proposed text:
+  - *Settings*: add "Multiple choice **[default: off]**: the Screen shows a question's choices. Players still buzz and answer out loud."
+  - *Data model*: `RoomSettings` adds `multipleChoice: boolean`. `Question.mode` is `'buzz' | 'typed'`; `choices` and `correctChoice` belong to buzz questions. `ANSWERING` and `player:answer` are for typed questions only.
+  - *Screen view*, *Host remote*: add "With Multiple choice on, choices A to D under the question; the correct one is marked at the reveal. The remote always marks it, except under Read aloud."
+  - *Set editor*: replace the Choice mode with "a buzz question may have up to three wrong choices."
+  - *Admin*: add "**Add choices** writes wrong choices for a category's questions that have none, as a draft."
 - **Free play (2026-12-25, F185–F193).** Kim asked for a mode with no question set, for made-up games. Proposed text:
   - *Overview*: add "**Free play** is a game with no question set: the group makes up its own game, and the app gives it buzzers, judging and scores."
   - *Creating and joining a room*, step 1: add "Or the host taps **Free play**, which creates a room with no set and opens `/host/:code` on that device."
@@ -926,3 +938,8 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-25 | F188 | While the room is being made both buttons are disabled and the label stays "Free play". What it is ("No question set: make up your own game and use the buzzers") is its screen-reader description, as Host a game's is | A second room can't be started, and a longer label would shift the row. Landing has one visible sentence (F134) |
 | 2026-12-25 | F188 | An error sits under the buttons, above Question sets, for Host a game too, and scrolls into view once | On a 375×667 phone its second line opened below the fold |
 | 2026-12-25 | F188 | If the person joins a game while the room is being made, they stay in that game. The room is still created and its token kept | A late answer must not pull them out of a game. The unused room expires like any other |
+| 2026-12-26 | F194–F198 | **Game night plan.** Automatic scoreboard off by default, setting kept; the search box pinned; Tonight removed everywhere; category and level in a strip on both phones; Easy, Medium and Hard on Game over, on the remote and a hosting Screen | Kim, interview 2026-12-26. Kim had not noticed the search box, which scrolled away |
+| 2026-12-26 | F198 | A level picked on Game over keeps the scores and goes to the lobby. All three levels show with the finished one highlighted, and replaying it asks first. New game still resets by default | Kim: "Carry over", "Go to the lobby", "Replay, but ask first" |
+| 2026-12-26 | F197 | The strip cuts the category, never the level, and holding it shows the whole text | Kim: "only take one line ever", hold "to reveal the whole thing". Keeping the level whole is a default |
+| 2026-12-26 | F199–F203 | **Multiple choice plan.** One switch in Settings, off by default, usable any time. Players buzz and say a choice, and the host judges with the same buttons. Tap-to-answer Choice questions go; typed questions stay | Kim: "Players don't need to interact with their phone beyond the buzzing", and of tap-to-answer, "I don't want that feature" |
+| 2026-12-26 | F202–F203 | Wrong choices for the 900 starters are written once into the repo and filled into the server's file at startup, only where question and answer still match, and go live without a review. An admin button has Claude write the rest, as drafts | Kim: "Both". The server's file is never replaced by a deploy (F103), and importing whole sets would overwrite admin edits |

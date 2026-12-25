@@ -473,6 +473,104 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F184 Redesign sweep and handoff
 
+## M37 — Game night fixes
+
+**Source:** Kim asked on 2026-12-26 for easier category picking on a phone, no scoreboard mid-game and a quick way to change level. Every choice was settled in an interview the same day; see the M37 rows in `docs/DECISIONS.md`, and the proposed spec text there. M37 and M38 come before the open M36 features.
+
+- [ ] F194 Automatic scoreboard off by default
+  - Spec: Proposed spec changes, Game night fixes (Settings)
+  - Done when:
+    - A new room has `scoreboardEvery` 0, so the scoreboard never opens by itself.
+    - The "Scoreboard every" setting, the Scoreboard button and the standings list beside the question work as before.
+    - A switch between Free play and a set keeps the host's value, as both modes now start at 0.
+  - Tests: reducer tests for the default and the switch.
+
+- [ ] F195 Remove Tonight
+  - Spec: Proposed spec changes, Game night fixes (Final)
+  - Done when:
+    - The night's totals are gone from the Screen's Final, the remote's Game over, the phone's result and the shared results image.
+    - The server keeps no totals and sends none. `gameNumber` and the "Game N" pill stay.
+    - The Final and the results image use the freed room, at 1920×1080, 1280×720 and in portrait.
+  - Tests: the Tonight tests go; game 2's Final, Game over, phone and card show no totals.
+
+- [ ] F196 Pinned category search
+  - Spec: Proposed spec changes, Game night fixes (Set picker)
+  - Done when:
+    - The search box comes before Keep scores and stays in view while the list scrolls, in Host a game and New game.
+    - It stands out from the list, and has a 44px clear button when it holds text. Clearing keeps the focus in the box.
+    - Opening the picker does not open the keyboard. Focus never lands under the pinned box.
+  - Tests: picker tests for the order and the clear button. Playtest at 375×667, 667×375 and 1280×800.
+
+- [ ] F197 Category and level on the phones
+  - Spec: Proposed spec changes, Game night fixes (Player view, Host remote)
+  - Done when:
+    - A strip at the very top of the player's phone and the remote reads "Animals · Easy" in every phase. The level follows the room's language on the player's phone.
+    - It is always one line. A long category is cut with "…"; the level never is.
+    - Holding the strip shows the whole text over the page while held, with no layout shift and no text selection or callout. A keyboard and a screen reader get the whole text too.
+    - A set with no category shows its title. Free play shows "Free play".
+  - Tests: views tests for the new fields; phone and remote tests for the text, the hold and each fallback. Playtest at 320×568 and 375×667.
+
+- [ ] F198 Change level from Game over
+  - Spec: Proposed spec changes, Game night fixes (Final)
+  - Depends: F197
+  - Done when:
+    - After a built-in category, Game over on the remote and the bar of a hosting Screen offer Easy, Medium and Hard, with the finished level highlighted. A level the category lacks is not offered.
+    - A level loads that set with scores kept and returns the room to the lobby. The finished level asks for a confirm first.
+    - They don't show after a My set, a built game, a set with no level or Free play, or when the built-in sets fail to load. New game works as before and still resets scores by default.
+    - Two devices starting at once: the second gets the existing "already been set up" toast.
+  - Tests: remote and Screen tests for each case. Playtest at 375×667 and 1280×720.
+
+## M38 — Multiple choice with buzzers
+
+**Source:** Kim asked on 2026-12-26 to turn multiple choice on or off. Settled in an interview the same day; see the M38 rows in `docs/DECISIONS.md`.
+
+**In short:** with the switch on, the Screen shows four choices with the question. Players buzz, the host calls the winner, the player says a choice out loud and the host taps Correct, Half or Wrong. Phones stay plain buzzers. The tap-to-answer Choice mode goes away.
+
+- [ ] F199 Multiple choice: the switch and the server
+  - Spec: Proposed spec changes, Multiple choice (Settings, Data model, Transitions)
+  - Done when:
+    - `RoomSettings.multipleChoice` is off by default. A change applies from the next question.
+    - With it on, a buzz question with choices carries them in the Screen and host views, in an order shuffled once per game. The correct one reaches the Screen only at REVEAL and never the phone.
+    - A question with no choices, or with the switch off, plays as a plain buzz question.
+    - Mode `choice` is gone from play: no tap to answer, no choice scoring. A saved or imported set with it reads as buzz questions that keep their choices. Typed questions are unchanged.
+  - Tests: reducer, views and schema tests for each bullet, including a mid-question change of the switch.
+
+- [ ] F200 Multiple choice: Screen, remote and phone
+  - Spec: Proposed spec changes, Multiple choice (Screen view, Host remote)
+  - Depends: F199
+  - Done when:
+    - The Screen shows the question with choices A to D and the buzzer status and winner. At REVEAL the correct one is marked.
+    - The remote lists the choices with the correct one marked; Read aloud covers the mark until REVEAL. Correct, Half and Wrong are unchanged.
+    - Settings has a Multiple choice switch on the remote and in a hosting Screen's lobby.
+    - The phone's choice buttons are gone.
+  - Tests: Screen, remote and phone tests. Playtest a full game at 1920×1080, 1280×720 and 375×667.
+
+- [ ] F201 Multiple choice: the set editor
+  - Spec: Proposed spec changes, Multiple choice (Set editor)
+  - Depends: F199
+  - Done when:
+    - A buzz question can take 1 to 3 optional wrong choices beside its answer. The Choice mode is gone from the menu.
+    - An old Choice question opens with its choices in place. Preview, export and import keep them.
+    - A wrong choice equal to the answer or to another one is flagged.
+  - Tests: editor and import tests.
+
+- [ ] F202 Wrong choices for the 60 starter sets
+  - Spec: Proposed spec changes, Multiple choice (Built-in sets)
+  - Depends: F199
+  - Done when:
+    - Each of the 900 starter questions has three wrong choices: believable, clearly wrong, of the answer's kind and length, and none accepted by the host notes.
+    - At startup the server adds them to stored questions that have none and whose id, text and answer still match. Edited questions, drafts and everything else in the file stay as they are, and a second start changes nothing.
+  - Tests: every starter question has three distinct wrong choices; the fill for a match, an edit, existing choices and a second start.
+
+- [ ] F203 Multiple choice: Add choices in admin
+  - Spec: Proposed spec changes, Multiple choice (Admin)
+  - Depends: F199, F202
+  - Done when:
+    - A category's **Add choices** has Claude write three wrong choices for each question that has none, and check them. The result is a draft to review; nothing goes live by itself.
+    - New categories and regenerated questions come with wrong choices.
+    - The level review shows and edits the choices. The cost is in the history like any job's.
+  - Tests: generator and route tests with the fake client; admin page tests.
+
 ## M36 — Free play
 
 **Source:** Kim asked on 2026-12-25 for a mode with no question set: the group makes up its own game and uses only the buzzers. Every choice was settled in an interview the same day; see the M36 rows in `docs/DECISIONS.md`, and the proposed spec text at its end.
