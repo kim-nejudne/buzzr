@@ -96,7 +96,7 @@ export const BUTTON_PRIMARY = `${PRIMARY} ${SIZE_SM} py-3`;
 export const LANDING_ACTION = 'flex flex-col gap-4';
 /** Join: the primary. */
 export const LANDING_BUTTON = `${PRIMARY} ${SIZE_SM} py-3`;
-/** Host a game: the secondary at Join's size (design.md Controls). */
+/** Host a game and Free play: the secondary at Join's size (design.md Controls). */
 export const LANDING_BUTTON_LINE = `${SECONDARY} ${SIZE_SM} py-3`;
 
 /** `BUTTON_PRIMARY` at Size s, for the set pages' rows: a set card's Host (LIB-02). */

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
-import { DEFAULT_SETTINGS } from '../../../shared/constants.js';
+import { DEFAULT_SETTINGS, FREE_PLAY_SETTINGS } from '../../../shared/constants.js';
 import { SAMPLE_SET } from '../../../shared/sampleSet.js';
 import { STARTER_SETS } from '../../../shared/starterSets/index.js';
 import type { QuestionSet } from '../../../shared/types.js';
@@ -211,6 +211,117 @@ describe('Landing', () => {
     renderLanding();
     expect(screen.getByRole('button', { name: 'Host a game' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Question sets' }).getAttribute('href')).toBe('/sets');
+  });
+});
+
+describe('Free play (F188)', () => {
+  const hostToken = 'h'.repeat(43);
+  const created = () => Response.json({ code: 'WXYZ', hostToken }, { status: 201 });
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+  function stubFetch(answer: () => Promise<Response>) {
+    const fetch = vi.fn(answer);
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  }
+
+  /** A server that answers only when told to. */
+  function slowServer() {
+    let answer!: (response: Response) => void;
+    const fetch = stubFetch(() => new Promise((resolve) => (answer = resolve)));
+    return { fetch, answer: (response: Response) => act(async () => answer(response)) };
+  }
+
+  it('sits beside Host a game, with the same look, and says what it is', () => {
+    renderLanding();
+    expect(button('Host a game').nextElementSibling).toBe(button('Free play'));
+    expect(button('Free play').className).toBe(button('Host a game').className);
+    const described = button('Free play').getAttribute('aria-describedby')!;
+    expect(document.getElementById(described)!.textContent).toBe(
+      'No question set: make up your own game and use the buzzers',
+    );
+  });
+
+  it('one tap creates the room, keeps the hostToken and opens the remote', async () => {
+    const fetch = stubFetch(() => Promise.resolve(created()));
+    renderLanding();
+    fireEvent.click(button('Free play'));
+    // No token in the URL, and no stop at the picker or the four device choices.
+    expect((await screen.findByTestId('path')).textContent).toBe('/host/WXYZ');
+    expect(loadHostToken('WXYZ')).toBe(hostToken);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/rooms');
+    expect(JSON.parse(init.body as string)).toEqual({
+      freePlay: true,
+      settings: FREE_PLAY_SETTINGS,
+    });
+  });
+
+  it('a double tap makes one room, and both buttons wait for it', async () => {
+    const { fetch, answer } = slowServer();
+    renderLanding();
+    fireEvent.click(button('Free play'));
+    fireEvent.click(button('Free play'));
+    fireEvent.click(button('Host a game'));
+    expect(button('Free play').disabled).toBe(true);
+    expect(button('Host a game').disabled).toBe(true);
+    expect(screen.getByRole('form', { name: 'Join a game' })).toBeTruthy();
+    await answer(created());
+    expect(screen.getByTestId('path').textContent).toBe('/host/WXYZ');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => Promise<Response>, string]>([
+    [
+      'offline',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      'Could not reach the server. Check your connection and try again.',
+    ],
+    [
+      'at the room limit',
+      () => Promise.resolve(Response.json({ ok: false, error: 'Too many rooms' }, { status: 429 })),
+      'Too many rooms',
+    ],
+  ])('%s, it says why under the buttons and can be tried again', async (_, fail, message) => {
+    stubFetch(fail);
+    renderLanding();
+    fireEvent.click(button('Free play'));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(message);
+    expect(button('Free play').parentElement!.nextElementSibling).toBe(alert);
+    expect(button('Free play').disabled).toBe(false);
+    expect(localStorage.length).toBe(0);
+
+    stubFetch(() => Promise.resolve(created()));
+    fireEvent.click(button('Free play'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((await screen.findByTestId('path')).textContent).toBe('/host/WXYZ');
+  });
+
+  it('scrolls the message on screen once, not again while a code is typed', async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      stubFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+      const { input } = renderLanding();
+      fireEvent.click(button('Free play'));
+      const alert = await screen.findByRole('alert');
+      fireEvent.change(input, { target: { value: 'ab' } });
+      expect(scrolled.mock.contexts).toEqual([alert]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+
+  it('leaves someone who joined a game meanwhile in that game', async () => {
+    const { answer } = slowServer();
+    const { input } = renderLanding();
+    fireEvent.click(button('Free play'));
+    fireEvent.change(input, { target: { value: 'qrst' } });
+    fireEvent.submit(input.form!);
+    await answer(created());
+    expect(screen.getByTestId('path').textContent).toBe('/play/QRST');
   });
 });
 

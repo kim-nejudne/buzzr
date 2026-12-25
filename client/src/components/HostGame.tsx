@@ -1,9 +1,10 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import type { QuestionSet } from '../../../shared/types.js';
 import { loadBuiltInLibrary, type BuiltInLibrary } from '../lib/builtInSets.js';
 import { findPick, firstPick, pickerSections, ticketOf } from '../lib/categoryCards.js';
 import { hostableRows } from '../lib/hostable.js';
-import { hostSet } from '../lib/hostRoom.js';
+import { hostFreePlay, hostSet } from '../lib/hostRoom.js';
 import { setDetail } from '../lib/setLabels.js';
 import { HEADING, LANDING_ACTION, LANDING_BUTTON_LINE } from '../lib/ui.js';
 import { BuiltInSetsError } from './BuiltInSetsError.js';
@@ -18,9 +19,17 @@ function firstBuiltInPick(library: BuiltInLibrary): string | null {
   return firstPick(pickerSections([], library.sets, {}, (set) => `built-in:${set.id}`));
 }
 
+/** Brings a new error on screen: on a small phone it opens at the fold. Stable, so it runs once per error. */
+function scrollToError(element: HTMLElement | null) {
+  // jsdom has no scrollIntoView.
+  element?.scrollIntoView?.({ block: 'nearest' });
+}
+
 type Status =
   | { kind: 'idle' }
   | { kind: 'loading' }
+  // Free play's room is being created; the remote opens next (F188).
+  | { kind: 'startingFreePlay' }
   // `builtIn` is null when the server's built-ins could not be fetched (DECISIONS F104).
   | {
       kind: 'picking';
@@ -36,7 +45,10 @@ type Status =
  * Host a game (Creating and joining a room, steps 1–2): pick one of this browser's saved sets or a
  * built-in one (DECISIONS F54), create the room, keep its hostToken on this device, then ask where the Screen is.
  * `onOpenChange` reports when the picker or the created room is showing, so the landing page can hide the Join card
- * (DECISIONS F58). Closed, it is the landing page's Host a game action, with `children` beside it.
+ * (DECISIONS F58). Closed, it is the landing page's Host a game action, with `children` under it.
+ *
+ * **Free play** sits beside Host a game (F188). It has no set to pick, so one tap creates the room
+ * and opens the remote, with no question about where the Screen is.
  */
 export function HostGame({
   onOpenChange,
@@ -45,7 +57,9 @@ export function HostGame({
   onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
 }) {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const mounted = useRef(false);
   // The picked row's key (`hostableRows`): a My set and a built-in may share an id.
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +79,26 @@ export function HostGame({
   useLayoutEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function startFreePlay() {
+    setStatus({ kind: 'startingFreePlay' });
+    setError(null);
+    try {
+      const code = await hostFreePlay();
+      // On a slow connection the person may have joined a game meanwhile: leave them there.
+      if (mounted.current) void navigate(`/host/${code}`);
+    } catch (caught) {
+      setError((caught as Error).message);
+      setStatus({ kind: 'idle' });
+    }
+  }
 
   async function openPicker() {
     setStatus({ kind: 'loading' });
@@ -136,6 +170,7 @@ export function HostGame({
   }
 
   if (status.kind !== 'picking') {
+    const busy = status.kind !== 'idle';
     return (
       <section aria-labelledby="host-card-heading" className={LANDING_ACTION}>
         <h2 id="host-card-heading" className="sr-only">
@@ -145,24 +180,40 @@ export function HostGame({
         <p id="host-card-pitch" className="sr-only">
           Questions on the TV, buzzers on everyone&rsquo;s phone
         </p>
+        <p id="free-play-pitch" className="sr-only">
+          No question set: make up your own game and use the buzzers
+        </p>
         {/* Landing's Host column (F175): the secondary, full width on a phone, with its link under it. */}
         <div className="flex flex-col items-start gap-3">
-          <button
-            type="button"
-            onClick={() => void openPicker()}
-            disabled={status.kind === 'loading'}
-            aria-describedby="host-card-pitch"
-            className={`${LANDING_BUTTON_LINE} w-full sm:w-auto`}
-          >
-            Host a game
-          </button>
+          {/* Side by side on a phone, so Free play adds no height to the first screen; stacked at one
+              width in the narrow column beside the Join card (F188). */}
+          <div className="grid w-full grid-cols-2 gap-x-3 gap-y-4 sm:w-fit lg:grid-cols-1 [@media(orientation:landscape)_and_(max-height:500px)]:grid-cols-1">
+            <button
+              type="button"
+              onClick={() => void openPicker()}
+              disabled={busy}
+              aria-describedby="host-card-pitch"
+              className={`${LANDING_BUTTON_LINE} w-full sm:w-auto`}
+            >
+              Host a game
+            </button>
+            <button
+              type="button"
+              onClick={() => void startFreePlay()}
+              disabled={busy}
+              aria-describedby="free-play-pitch"
+              className={`${LANDING_BUTTON_LINE} w-full sm:w-auto`}
+            >
+              Free play
+            </button>
+          </div>
+          {error && (
+            <p ref={scrollToError} role="alert" className="text-lg font-semibold text-stop">
+              {error}
+            </p>
+          )}
           {children}
         </div>
-        {error && (
-          <p role="alert" className="text-lg font-semibold text-stop">
-            {error}
-          </p>
-        )}
       </section>
     );
   }

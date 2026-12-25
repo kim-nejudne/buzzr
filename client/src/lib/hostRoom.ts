@@ -1,7 +1,11 @@
 // Creating a room from a saved set (Creating and joining a room, step 1). Shared by **Host a game**
 // on the landing page and **Host this set** on the set list, and **New game** after the final results.
 
-import { DEFAULT_SETTINGS, ROOM_IMAGES_MAX_BYTES } from '../../../shared/constants.js';
+import {
+  DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
+  ROOM_IMAGES_MAX_BYTES,
+} from '../../../shared/constants.js';
 import { SAMPLE_SET_ID } from '../../../shared/sampleSet.js';
 import { questionSetSchema } from '../../../shared/schemas.js';
 import type { QuestionSet } from '../../../shared/types.js';
@@ -130,6 +134,16 @@ export async function hostSet(set: QuestionSet, loadImage = imagesOf(set)): Prom
   const { code, hostToken } = await createRoom({ set: gathered.set, settings: DEFAULT_SETTINGS });
   saveHostToken(code, hostToken);
   await uploadImages(code, hostToken, gathered.images);
+  return code;
+}
+
+/**
+ * Creates a Free play room, which has no question set, and keeps its hostToken on this device
+ * (F188). Returns the room code. Throws a readable Error when the server refuses or is offline.
+ */
+export async function hostFreePlay(): Promise<string> {
+  const { code, hostToken } = await createRoom({ freePlay: true, settings: FREE_PLAY_SETTINGS });
+  saveHostToken(code, hostToken);
   return code;
 }
 

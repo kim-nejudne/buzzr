@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F188 — Free play on the landing page (2026-12-25)
+**What changed:**
+- `HostGame.tsx`: a **Free play** button beside Host a game. One tap creates the room, stores the host token and opens `/host/:code`. Both buttons wait while it is made, and an error shows under them.
+- `hostFreePlay` in `lib/hostRoom.ts` sends `{freePlay: true, settings: FREE_PLAY_SETTINGS}`.
+- Tests in `Landing.test.tsx`: the tap, a double tap, offline, the room limit, the message on screen, and joining a game meanwhile. `design.md` (Variants, Landing) names the button.
+
+**Decisions:** the F188 rows dated 2026-12-25 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass, with `--testTimeout=20000` for the slow 100-question tests (Backlog).
+
+**Notes for next session:**
+- From here anyone can start a Free play room, but the phones (F189), the Screen (F190) and the ending (F191) still show the question-set version.
+- From `lg`, an error makes the Host column taller, so the centred Join card moves down about 34px. Host a game's own errors did this before.
+
+**Playtest:** headless Chromium, `.playtest/F188/run.mjs`. At 320×568, 375×667, 667×375, 844×390, 768×1024, 1024×768, 1280×800 and 1440×900, Join a game is on the first screen, with no sideways scroll. At 375×667: offline, a double tap on a slow connection (one request), the remote's lobby, and the room limit; at 1280×800, the tap and the limit. No console errors. Not tried on a real phone.
+
+**How to try it:** `npm run dev`, open `http://localhost:5173/` and tap Free play.
+
 ## F187 — Host remote for Free play (2026-12-25)
 **What changed:**
 - `primaryFor` (`lib/hostControls.ts`) has a Free play table: Start game → Open buzzers → Clear while open → Open buzzers. `ControlsView` gains `freePlay`.

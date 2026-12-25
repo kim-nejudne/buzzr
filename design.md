@@ -199,7 +199,7 @@ Never put light type on stop red: it is 3.38:1.
 ## Variants
 
 - **Screen (stage):** keeps its viewport-unit and `cqw`/`cqh` sizing and the `--screen-min-*` floors from F100: labels 14px, body 18px, names 24px. At 1280×720, names stay at 24px or more and figures at 40px or more; everything else scales with the stage.
-- **Landing (page):** BUZZR at hero size on the bulb-bordered marquee sign, then one sentence, then the join card (code tiles and the primary Join). Host a game and Question sets sit beside or under it. Everything is on the first screen at 1280×800.
+- **Landing (page):** BUZZR at hero size on the bulb-bordered marquee sign, then one sentence, then the join card (code tiles and the primary Join). Host a game, Free play and Question sets sit beside or under it. Everything is on the first screen at 1280×800.
 - **Answer sheet (print):** ground ink on white paper. No bulbs, no edges, no dark fills.
 
 ## Exports

@@ -491,14 +491,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F187 Host remote for Free play
 
-- [ ] F188 Free play on the landing page
-  - Spec: Proposed spec changes, Free play (Landing page)
-  - Depends: F187
-  - Done when:
-    - A **Free play** button sits with Host a game. One tap creates the room, stores the host token and opens `/host/:code`.
-    - The button is disabled while the room is being made, and a failure (offline, or the room limit) shows its message beside the button.
-    - Join a game stays on the first screen at 375×667, 1280×800 and 1440×900, and on a landscape phone.
-  - Tests: `Landing.test.tsx` covers the tap, a double tap and a failure.
+- [x] F188 Free play on the landing page
 
 - [ ] F189 Player phone in Free play, with the winner's buzz sound
   - Spec: Proposed spec changes, Free play (Player view)
