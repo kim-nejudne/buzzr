@@ -627,21 +627,20 @@ function roundStatus({ phase, players, scorerId }: HostView): string {
 /**
  * The Game tab in FINAL: "Game over" and the final ranking, with **New game** (DECISIONS F50). The view
  * lists players in join order with each one's rank, so this orders by rank; tied players share it
- * and keep join order. From game 2, the night's totals follow under **Tonight** (F77). **Share
+ * and keep join order. From game 2, a pill gives the game's number (F77). **Share
  * results** shares the results card (F78). **New game** sits in the action bar below (F98).
  */
 function GameOverCard({ view }: { view: HostView }) {
   const ranked = [...view.players].sort((a, b) => a.rank - b.rank);
-  const tonight = view.session?.totals ?? [];
   return (
     <section aria-labelledby="game-over-heading" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="game-over-heading" className="text-[44px] leading-none text-accent uppercase">
           Game over
         </h2>
-        {view.session && (
+        {view.gameNumber > 1 && (
           <p className="shrink-0 rounded-pill px-3 py-1 font-sans text-sm font-semibold inset-ring-2 inset-ring-edge">
-            Game {view.session.gameNumber}
+            Game {view.gameNumber}
           </p>
         )}
       </div>
@@ -649,14 +648,6 @@ function GameOverCard({ view }: { view: HostView }) {
         <p className="text-muted">No players</p>
       ) : (
         <RankRows rows={ranked.map((p) => ({ ...p, points: p.score }))} />
-      )}
-      {tonight.length > 0 && (
-        <section aria-labelledby="tonight-heading" className="flex flex-col gap-2">
-          <h3 id="tonight-heading" className="text-2xl text-ink uppercase">
-            Tonight
-          </h3>
-          <RankRows rows={tonight.map((t) => ({ ...t, points: t.total }))} />
-        </section>
       )}
       <ShareResults
         card={() => cardFromRoom(view, new Date())}

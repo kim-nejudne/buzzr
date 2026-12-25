@@ -83,7 +83,6 @@ function playerView(overrides: Partial<PlayerView> = {}): PlayerView {
     pointsThisQuestion: 0,
     answerTimer: null,
     buzzTimer: null,
-    tonight: null,
     results: null,
     teams: null,
     choice: null,
@@ -1058,24 +1057,6 @@ describe('Play result states', () => {
     expect(document.querySelector('[data-bulbs]')).toBeNull();
   });
 
-  it('from game 2 the final result adds the night total and rank', async () => {
-    const socket = await joined();
-    socket.fire(
-      'state',
-      playerView({
-        phase: 'FINAL',
-        questionIndex: 9,
-        playerCount: 4,
-        me: { id: 'p1', name: 'Ana', color: PLAYER_PALETTE[3], score: 300, rank: 2 },
-        tonight: { total: 1, rank: 3, count: 5 },
-      }),
-    );
-    const result = screen.getByRole('region', { name: 'Final result' });
-    const tonight = within(result).getByLabelText('Tonight');
-    expect(tonight.textContent).toBe('Tonight3rd of 5 · 1 point');
-    expect(within(result).getByText('2nd of 4')).toBeTruthy();
-  });
-
   const RESULTS: PlayerResults = {
     title: 'Pub Quiz',
     ranking: {
@@ -1085,7 +1066,6 @@ describe('Play result states', () => {
       ],
       count: 2,
     },
-    tonight: null,
   };
 
   it('Share results on the final result shares the results card as a PNG file', async () => {
@@ -1098,7 +1078,7 @@ describe('Play result states', () => {
     await waitFor(() => expect(shared).toHaveLength(1));
     expect(shared[0]?.files?.[0]).toMatchObject({ name: 'buzzr-results.png', type: 'image/png' });
     expect(downloads).toEqual([]);
-    expect(cards[0]).toMatchObject({ title: 'Pub Quiz', tonight: null });
+    expect(cards[0]).toMatchObject({ title: 'Pub Quiz' });
     expect(cards[0]?.ranking.rows.map((r) => [r.name, r.points])).toEqual([
       ['Bo', 400],
       ['Ana', 300],
@@ -1118,13 +1098,6 @@ describe('Play result states', () => {
     const socket = await joined();
     socket.fire('state', playerView({ phase: 'FINAL', questionIndex: 9 }));
     expect(screen.queryByRole('button', { name: 'Share results' })).toBeNull();
-  });
-
-  it('in game 1 the final result has no night line', async () => {
-    const socket = await joined();
-    socket.fire('state', playerView({ phase: 'FINAL', questionIndex: 9 }));
-    const result = screen.getByRole('region', { name: 'Final result' });
-    expect(within(result).queryByLabelText('Tonight')).toBeNull();
   });
 
   it('has no rank in the top bar in the lobby', async () => {
@@ -2200,7 +2173,7 @@ describe('Play in Taglish (F91)', () => {
     expect(within(screen.getByRole('region', { name: 'Answer' })).getByText('Sagot')).toBeTruthy();
   });
 
-  it('the final result reads in Taglish, with the team, tonight and I-share', async () => {
+  it('the final result reads in Taglish, with the team and I-share', async () => {
     const socket = await joined();
     const teams: TeamView[] = [
       { index: 0, ...TEAMS[0]!, score: 500, rank: 1, memberIds: ['p2'] },
@@ -2215,8 +2188,7 @@ describe('Play in Taglish (F91)', () => {
         playerCount: 4,
         me: { id: 'p1', name: 'Ana', color: PLAYER_PALETTE[3], score: 200, rank: 3 },
         teams,
-        tonight: { total: 1, rank: 3, count: 5 },
-        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 }, tonight: null },
+        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 } },
       }),
     );
     const result = screen.getByRole('region', { name: 'Final result' });
@@ -2225,9 +2197,6 @@ describe('Play in Taglish (F91)', () => {
     expect(within(result).getByText('200 puntos')).toBeTruthy();
     expect(within(result).getByLabelText('Team').textContent).toBe(
       'Team Blue2nd sa 2 na team · 300 puntos',
-    );
-    expect(within(result).getByLabelText('Tonight').textContent).toBe(
-      'Ngayong gabi3rd sa 5 · 1 puntos',
     );
     expect(within(result).getByRole('button', { name: 'I-share ang results' })).toBeTruthy();
   });
@@ -2464,8 +2433,7 @@ describe('Play on short screens (F96)', () => {
         questionIndex: 9,
         playerCount: 4,
         me: { id: 'p1', name: 'Ana', color: PLAYER_PALETTE[3], score: 300, rank: 2 },
-        tonight: { total: 500, rank: 1, count: 2 },
-        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 }, tonight: null },
+        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 } },
       }),
     );
     const result = screen.getByRole('region', { name: 'Final result' });
@@ -2728,7 +2696,7 @@ describe('Play on tablet and desktop (F97)', () => {
       playerView({
         phase: 'FINAL',
         questionIndex: 9,
-        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 }, tonight: null },
+        results: { title: 'Pub Quiz', ranking: { rows: [], count: 0 } },
       }),
     );
     expect(buttonsWithNoHover()).toEqual([]);

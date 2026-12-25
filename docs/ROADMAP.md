@@ -479,13 +479,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F194 Automatic scoreboard off by default
 
-- [ ] F195 Remove Tonight
-  - Spec: Proposed spec changes, Game night fixes (Final)
-  - Done when:
-    - The night's totals are gone from the Screen's Final, the remote's Game over, the phone's result and the shared results image.
-    - The server keeps no totals and sends none. `gameNumber` and the "Game N" pill stay.
-    - The Final and the results image use the freed room, at 1920×1080, 1280×720 and in portrait.
-  - Tests: the Tonight tests go; game 2's Final, Game over, phone and card show no totals.
+- [x] F195 Remove Tonight
 
 - [ ] F196 Pinned category search
   - Spec: Proposed spec changes, Game night fixes (Set picker)

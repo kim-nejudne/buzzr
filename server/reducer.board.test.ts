@@ -138,7 +138,7 @@ describe('reduce: host:next on a board set', () => {
     expect(room.lockedOut).toEqual([]);
   });
 
-  it('goes to FINAL after the last tile, in any order, and tallies the game', () => {
+  it('goes to FINAL after the last tile, in any order, with the scores as they were', () => {
     let room = step(boardLobby(), start);
     for (const index of [5, 0, 3, 1, 4]) room = play(room, index);
     expect(room.phase).toBe('BOARD');
@@ -146,7 +146,7 @@ describe('reduce: host:next on a board set', () => {
     room = step(room, reveal, next);
     expect(room.phase).toBe('FINAL');
     expect(room.usedQuestionIds).toHaveLength(6);
-    expect(room.session.totals).toEqual({ p1: 300, p2: 0 });
+    expect(room.players).toMatchObject({ p1: { score: 300 }, p2: { score: 0 } });
   });
 
   it('a question off the board does not hold the game open', () => {

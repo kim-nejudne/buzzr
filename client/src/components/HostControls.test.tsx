@@ -49,7 +49,7 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     alsoBuzzed: [],
     lockedOut: [],
     falseStarts: [],
-    session: null,
+    gameNumber: 1,
     teams: null,
     board: null,
     choice: null,

@@ -719,76 +719,21 @@ describe('toView: answerTimer', () => {
   });
 });
 
-describe('toView: session', () => {
-  /** Game 2's lobby after Ana 100, Bob 300 and Dee 300 (who left since) finished game 1. */
-  function secondGame(overrides: Partial<Room> = {}): Room {
-    return midGame('LOBBY', {
-      questionIndex: -1,
-      session: {
-        gameNumber: 2,
-        totals: { p1: 100, p2: 300, p4: 300 },
-        players: {
-          p1: { name: 'Ana', color: '#EF4444', avatar: '🦊', joinedAt: T0 + 1 },
-          p2: { name: 'Bob', color: '#EF4444', joinedAt: T0 + 2 },
-          p4: { name: 'Dee', color: '#22C55E', joinedAt: T0 + 4 },
-        },
-        carried: {},
-      },
-      ...overrides,
-    });
-  }
-
-  it('is null on the Screen and the host remote during the first game', () => {
-    const room = midGame('OPEN');
-    expect(toView(room, 'screen').session).toBeNull();
-    expect(toView(room, 'host').session).toBeNull();
+describe('toView: game number and results', () => {
+  it('gives the Screen and the host the game number, and no totals of the night (F195)', () => {
+    const room = midGame('FINAL', { gameNumber: 2 });
+    for (const view of [toView(room, 'screen'), toView(room, 'host')]) {
+      expect(view.gameNumber).toBe(2);
+      expect(view).not.toHaveProperty('session');
+    }
+    expect(toView(room, 'player', 'p1')).not.toHaveProperty('tonight');
   });
 
-  it('ranks the totals from game 2 on, ties in join order, players who left included', () => {
-    const expected = {
-      gameNumber: 2,
-      totals: [
-        { id: 'p2', name: 'Bob', color: '#EF4444', total: 300, rank: 1 },
-        { id: 'p4', name: 'Dee', color: '#22C55E', total: 300, rank: 1 },
-        { id: 'p1', name: 'Ana', color: '#EF4444', avatar: '🦊', total: 100, rank: 3 },
-      ],
-    };
-    expect(toView(secondGame(), 'screen').session).toEqual(expected);
-    expect(toView(secondGame(), 'host').session).toEqual(expected);
-  });
-
-  it('lists nobody before a game has been tallied', () => {
-    const room = secondGame({ session: { gameNumber: 2, totals: {}, players: {}, carried: {} } });
-    expect(toView(room, 'screen').session).toEqual({ gameNumber: 2, totals: [] });
-  });
-
-  it('leaves out a total with no recorded player rather than failing the view', () => {
-    const room = secondGame();
-    const orphan = {
-      ...room,
-      session: { ...room.session, totals: { ...room.session.totals, p9: 50 } },
-    };
-    expect(toView(orphan, 'screen').session?.totals.map((t) => t.id)).toEqual(['p2', 'p4', 'p1']);
-  });
-
-  it('never reaches the phone, nor sends carried scores anywhere', () => {
-    const room = secondGame();
-    expect(toView(room, 'player', 'p1')).not.toHaveProperty('session');
-    expect(JSON.stringify(toView(room, 'screen'))).not.toContain('carried');
-    expect(JSON.stringify(toView(room, 'host'))).not.toContain('carried');
-  });
-
-  it('gives the phone only its own total and night rank, ties shared, players who left counted', () => {
-    expect(toView(secondGame(), 'player', 'p2').tonight).toEqual({ total: 300, rank: 1, count: 3 });
-    expect(toView(secondGame(), 'player', 'p1').tonight).toEqual({ total: 100, rank: 3, count: 3 });
-    expect(JSON.stringify(toView(secondGame(), 'player', 'p1'))).not.toContain('Dee');
-  });
-
-  it('gives the phone the results card data in FINAL only: title, top 10 and the night', () => {
+  it('gives the phone the results card data in FINAL only: title and top 10', () => {
     const many = Array.from({ length: 12 }, (_, i) =>
       makePlayer(`q${i}`, { name: `P${i}`, score: 10 * i, joinedAt: T0 + 10 + i }),
     );
-    const room = withPlayers(secondGame({ phase: 'FINAL' }), many);
+    const room = withPlayers(midGame('FINAL', { players: {} }), many);
     const results = toView(room, 'player', 'q0').results;
     expect(results?.title).toBe('Pub Quiz');
     expect(results?.ranking.count).toBe(12);
@@ -812,57 +757,18 @@ describe('toView: session', () => {
       connected: true,
       rank: 1,
     });
-    expect(results?.tonight).toEqual({
-      rows: toView(room, 'screen').session?.totals,
-      count: 3,
-    });
     for (const phase of ['LOBBY', 'OPEN', 'REVEAL'] as const) {
       expect(toView({ ...room, phase }, 'player', 'q0').results).toBeNull();
     }
   });
 
-  it('gives the phone no night in the results card in game 1, and never an RTT, answer or note', () => {
+  it('never puts an RTT, answer or note in the results on the phone', () => {
     const results = toView(midGame('FINAL'), 'player', 'p1').results;
-    expect(results?.tonight).toBeNull();
     expect(results?.ranking.rows.map((p) => p.name)).toEqual(['Bob', 'Ana', 'Cy']);
     expect(JSON.stringify(results)).not.toContain('rttMs');
     for (const secret of [...SECRETS(1), ...SECRETS(2), ...SECRETS(3)]) {
       expect(JSON.stringify(results)).not.toContain(secret);
     }
-  });
-
-  it('gives the phone no night line in game 1, nor to a player not yet tallied', () => {
-    expect(toView(midGame('FINAL'), 'player', 'p1').tonight).toBeNull();
-    // Cy (p3) joined game 2 and has no total until its FINAL.
-    expect(toView(secondGame(), 'player', 'p3').tonight).toBeNull();
-  });
-
-  it('shows the night so far at the FINAL of game 3, Keep scores on then off', () => {
-    const act = (room: Room, action: Action): Room => {
-      const result = reduce(room, action, T0);
-      if (!result.ok) throw new Error(result.error);
-      return result.room;
-    };
-    let room = midGame('LOBBY', { questionIndex: -1 });
-    for (const keepScores of [true, false]) {
-      room = act(
-        act(act(room, { type: 'host:start' }), {
-          type: 'host:adjustScore',
-          playerId: 'p3',
-          delta: 50,
-        }),
-        { type: 'host:end' },
-      );
-      room = act(room, { type: 'host:newGame', set: makeSet(), keepScores });
-    }
-    room = act(act(room, { type: 'host:start' }), { type: 'host:end' });
-    const totals = toView(room, 'screen').session?.totals.map((t) => [t.name, t.total, t.rank]);
-    // Game 1: Ana 100, Bob 300, Cy 150. Game 2 adds Cy's 50 only, not what was carried. Game 3: 0.
-    expect(totals).toEqual([
-      ['Bob', 300, 1],
-      ['Cy', 200, 2],
-      ['Ana', 100, 3],
-    ]);
   });
 });
 

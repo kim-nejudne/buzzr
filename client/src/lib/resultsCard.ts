@@ -3,14 +3,14 @@ import type { HostView, PlayerView, ScreenView, TopRows } from '../../../shared/
 import { ordinal, podiumSteps, type PodiumStep } from './results.js';
 
 // The results card (F78): a portrait PNG for the group chat, with the logo, set title, date,
-// podium, the game's top 10 and, from game 2, the night's. Never the room code, so a shared card
+// podium and the game's top 10. Never the room code, so a shared card
 // can't invite strangers into a live room (DECISIONS F78).
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1350;
 export const RESULTS_FILE = 'buzzr-results.png';
 
-/** One ranked line on the card: a game score or a night total. */
+/** One ranked line on the card: a game score. */
 export interface CardRow {
   id: string;
   name: string;
@@ -24,26 +24,19 @@ export interface ResultsCardInput {
   title: string;
   date: Date;
   ranking: TopRows<CardRow>;
-  /** From game 2; null in game 1. */
-  tonight: TopRows<CardRow> | null;
 }
 
 /** The card's data from the Screen's or the remote's view, which carry every player. */
 export function cardFromRoom(
-  view: Pick<ScreenView | HostView, 'title' | 'players' | 'session'>,
+  view: Pick<ScreenView | HostView, 'title' | 'players'>,
   date: Date,
 ): ResultsCardInput {
   // The remote lists players in join order; a stable sort by rank keeps ties in join order.
   const ranked = [...view.players].sort((a, b) => a.rank - b.rank);
-  const totals = view.session?.totals ?? [];
   return {
     title: view.title,
     date,
     ranking: { rows: ranked.map((p) => row(p, p.score)), count: ranked.length },
-    tonight: view.session && {
-      rows: totals.map((t) => row(t, t.total)),
-      count: totals.length,
-    },
   };
 }
 
@@ -57,10 +50,6 @@ export function cardFromPlayer(view: PlayerView, date: Date): ResultsCardInput |
     ranking: {
       rows: results.ranking.rows.map((p) => row(p, p.score)),
       count: results.ranking.count,
-    },
-    tonight: results.tonight && {
-      rows: results.tonight.rows.map((t) => row(t, t.total)),
-      count: results.tonight.count,
     },
   };
 }
@@ -83,15 +72,13 @@ export interface CardLayout {
   podium: PodiumStep<CardRow>[];
   /** At most `RESULTS_CARD_ROWS` rows, and how many more there are. */
   ranking: { rows: CardRow[]; more: number };
-  tonight: { rows: CardRow[]; more: number } | null;
 }
 
-/** What the card shows: the podium's steps and each ranking cut to its top 10. */
+/** What the card shows: the podium's steps and the ranking cut to its top 10. */
 export function cardLayout(input: ResultsCardInput): CardLayout {
   return {
     podium: podiumSteps(input.ranking.rows),
     ranking: top(input.ranking),
-    tonight: input.tonight && top(input.tonight),
   };
 }
 
@@ -166,13 +153,7 @@ export function drawResultsCard(ctx: CardContext, input: ResultsCardInput): void
 
   podium(ctx, layout.podium);
 
-  if (layout.tonight) {
-    const width = (CARD_WIDTH - 3 * MARGIN) / 2;
-    rankingColumn(ctx, 'This game', layout.ranking, MARGIN, width);
-    rankingColumn(ctx, 'Tonight', layout.tonight, 2 * MARGIN + width, width);
-  } else {
-    rankingColumn(ctx, 'Full ranking', layout.ranking, MARGIN, CARD_WIDTH - 2 * MARGIN);
-  }
+  rankingColumn(ctx, layout.ranking, MARGIN, CARD_WIDTH - 2 * MARGIN);
 }
 
 function podium(ctx: CardContext, steps: PodiumStep<CardRow>[]): void {
@@ -217,12 +198,11 @@ function podium(ctx: CardContext, steps: PodiumStep<CardRow>[]): void {
 
 function rankingColumn(
   ctx: CardContext,
-  heading: string,
   { rows, more }: { rows: CardRow[]; more: number },
   x: number,
   width: number,
 ): void {
-  text(ctx, heading, x, RANKING_TOP, {
+  text(ctx, 'Full ranking', x, RANKING_TOP, {
     font: `700 34px ${DISPLAY}`,
     color: COLORS.ink,
     align: 'left',

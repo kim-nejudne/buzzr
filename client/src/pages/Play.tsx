@@ -46,7 +46,7 @@ import {
   savePlayer,
   type PlayerIdentity,
 } from '../lib/playerIdentity.js';
-import { pointsText, rankText, useCopy, type Translate } from '../lib/copy.js';
+import { pointsText, useCopy, type Translate } from '../lib/copy.js';
 import { HOVER } from '../lib/hover.js';
 import { ordinal } from '../lib/results.js';
 import { teamOf } from '../lib/teams.js';
@@ -807,16 +807,6 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
               </span>
             </p>
           )}
-          {/* From game 2, the night so far (F77). */}
-          {view.tonight && (
-            <p aria-label="Tonight" className={FINAL_BOX}>
-              <span className={LABEL}>{t('tonight')}</span>
-              <span className="text-lg font-extrabold text-ink tabular-nums">
-                {rankText(t, view.tonight.rank, view.tonight.count)} ·{' '}
-                {pointsText(t, view.tonight.total)}
-              </span>
-            </p>
-          )}
           {view.results && (
             <ShareResults
               card={() => cardFromPlayer(view, new Date())}
@@ -993,7 +983,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
 /** The right-hand cell of the short-screen stage: the buzzer, the choices or the typed answer. */
 const ANSWER_CELL = 'short:col-start-2 short:row-span-4 short:row-start-1 short:self-center';
 
-/** The final result's Team and Tonight boxes: a well on a rule hairline (player.png, final). */
+/** The final result's Team box: a well on a rule hairline (player.png, final). */
 const FINAL_BOX = 'flex flex-col gap-1 rounded-card border border-edge bg-surface px-3 py-2';
 
 /** Where each of the ring's 22 bulbs sits, as a turn about its centre. */

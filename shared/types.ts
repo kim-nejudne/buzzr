@@ -98,23 +98,6 @@ export interface UndoPoint {
   winnerId: string;
 }
 
-/** Who a session total belongs to, as last tallied, so a player who left still has a name. */
-export interface SessionPlayer {
-  name: string;
-  color: string;
-  avatar?: string;
-  joinedAt: number;
-}
-
-/** The night's games in this room (F76). Totals add each game's points at FINAL. */
-export interface Session {
-  gameNumber: number; // 1 for the room's first game; `host:newGame` adds 1
-  totals: Record<string, number>; // playerId → points over every finished game
-  // SPEC-QUESTION: players and carried are not in the spec's session; see DECISIONS (F76).
-  players: Record<string, SessionPlayer>; // playerId → identity at their last tally
-  carried: Record<string, number>; // playerId → score brought into this game by Keep scores
-}
-
 /** Seconds the buzz winner has to answer; 0 turns the answer timer off. */
 export type AnswerSeconds = 0 | 3 | 5 | 7 | 10;
 
@@ -211,7 +194,7 @@ export interface Room {
   // REVEAL while the next round waits to auto-open (F185)
   autoOpenAt: number | null;
   hostDevices: number; // connected host remotes (not a Screen holding the token)
-  session: Session; // the night's games in this room
+  gameNumber: number; // 1 for the room's first game; `host:newGame` adds 1 (F76)
   usedQuestionIds: string[]; // category board tiles already picked this game (F89)
   showScoreboard: boolean; // overlay, independent of phase
   createdAt: number;
@@ -239,16 +222,6 @@ export interface RankedPlayer {
   rank: number;
 }
 
-/** A session total as the Screen and the host remote list it. Equal totals share a rank. */
-export interface RankedTotal {
-  id: string;
-  name: string;
-  color: string;
-  avatar?: string;
-  total: number;
-  rank: number;
-}
-
 /**
  * A team as every view lists it, in index order (F81). Its score is the sum of its members'
  * scores; equal scores share a rank. `memberIds` are in join order.
@@ -260,12 +233,6 @@ export interface TeamView {
   score: number;
   rank: number;
   memberIds: string[];
-}
-
-/** The night so far: totals of every finished game, players who left included. */
-export interface SessionView {
-  gameNumber: number;
-  totals: RankedTotal[];
 }
 
 /** A question as the Screen sees it. `answer` is present only once that question is revealed. */
@@ -386,8 +353,8 @@ interface SharedRoomView {
   scorerId: string | null;
   answerTimer: AnswerTimerView | null;
   buzzTimer: BuzzTimerView | null;
-  /** Ranked session totals from game 2 on; null during the room's first game (F76). */
-  session: SessionView | null;
+  /** 1 for the room's first game; every New game adds 1 (F76). */
+  gameNumber: number;
   /** Every team with its score and rank while teams are on; null when off (F81). */
   teams: TeamView[] | null;
   /** The category board with its used tiles, in every phase; null when the set has none (F89). */
@@ -463,10 +430,6 @@ export interface PlayerView {
   buzzTimer: BuzzTimerView | null;
   /** Every player in join order, in LOBBY only; `null` in every other phase (DECISIONS F59). */
   lobby: LobbyPlayer[] | null;
-  /** This player's night total and rank among `count` totals, from game 2 on; null in game 1 or
-   * before their first tally (F77). Not the whole list: the phone shows only its own line. */
-  // SPEC-QUESTION: the spec's PlayerView has no night total; see DECISIONS (F77).
-  tonight: { total: number; rank: number; count: number } | null;
   /** What the results card draws, in FINAL only; null in every other phase (F78). */
   // SPEC-QUESTION: the spec's PlayerView has no ranking; see DECISIONS (F78).
   results: PlayerResults | null;
@@ -485,12 +448,10 @@ export interface TopRows<R> {
   count: number;
 }
 
-/** The results card's data on the phone: the set title, the game's and the night's top rows. */
+/** The results card's data on the phone: the set title and the game's top rows. */
 export interface PlayerResults {
   title: string;
   ranking: TopRows<RankedPlayer>;
-  /** From game 2, as `SharedRoomView.session`; null in game 1. */
-  tonight: TopRows<RankedTotal> | null;
 }
 
 export type View = ScreenView | HostView | PlayerView;

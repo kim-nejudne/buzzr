@@ -46,7 +46,6 @@ const EN = {
   confirmLeave: 'Confirm leave',
   gameOver: 'Game over',
   teamRank: '{rank} of {count} teams · {points}',
-  tonight: 'Tonight',
   secondToBuzz: 'second to buzz',
   secondsToBuzz: 'seconds to buzz',
   secondToAnswer: 'second to answer',
@@ -98,7 +97,6 @@ const EN = {
   scoreboard: 'Scoreboard',
   finalResults: 'Final results',
   fullRanking: 'Full ranking',
-  andMore: 'and {n} more',
   // The lobby's last chip when the rest of the room does not fit the display (F100).
   plusMore: '+{n} more',
   // A one-line note on a phone-sized Screen (F100).
@@ -146,7 +144,6 @@ const TAGLISH: Record<CopyKey, string> = {
   confirmLeave: 'Sigurado, aalis na',
   gameOver: 'Tapos na ang game',
   teamRank: '{rank} sa {count} na team · {points}',
-  tonight: 'Ngayong gabi',
   secondToBuzz: 'segundo para mag-buzz',
   secondsToBuzz: 'segundo para mag-buzz',
   secondToAnswer: 'segundo para sumagot',
@@ -197,7 +194,6 @@ const TAGLISH: Record<CopyKey, string> = {
   scoreboard: 'Scoreboard',
   finalResults: 'Final na resulta',
   fullRanking: 'Buong ranking',
-  andMore: 'at {n} pa',
   plusMore: '+{n} pa',
   screenPhoneNote: 'Para sa TV o laptop ang Screen. Dito sumali ang mga player: {url}',
   reconnecting: 'Kumokonekta ulit…',

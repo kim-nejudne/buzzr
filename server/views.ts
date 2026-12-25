@@ -19,12 +19,10 @@ import type {
   PlayerView,
   Question,
   RankedPlayer,
-  RankedTotal,
   Role,
   Room,
   ScreenQuestion,
   ScreenView,
-  SessionView,
   TeamView,
   TypedGroup,
   TypedView,
@@ -122,7 +120,6 @@ function playerView(room: Room, playerId: string): PlayerView {
     buzzTimer: buzzTimerView(room),
     lobby:
       room.phase === 'LOBBY' ? byJoinOrder(Object.values(room.players)).map(lobbyPlayer) : null,
-    tonight: tonight(room, playerId),
     results: room.phase === 'FINAL' ? playerResults(room, ranked) : null,
     teams: teamsView(room),
     choice: playerChoiceView(room, playerId),
@@ -171,7 +168,7 @@ function shared(room: Room) {
     scorerId: scorerId(room),
     answerTimer: answerTimerView(room),
     buzzTimer: buzzTimerView(room),
-    session: sessionView(room),
+    gameNumber: room.gameNumber,
     teams: teamsView(room),
     board: boardView(room),
   };
@@ -231,47 +228,13 @@ function teamsView(room: Room): TeamView[] | null {
 }
 
 /**
- * The night's totals, ranked like scores, players who left included. Null in the room's first
- * game: before a second game there is nothing beyond the scoreboard to show (F76).
- */
-function sessionView({ session }: Room): SessionView | null {
-  if (session.gameNumber < 2) return null;
-  // Every tally records both; an entry without an identity would have no name to show.
-  const entries = Object.entries(session.totals).flatMap(([id, total]) => {
-    const who = session.players[id];
-    return who ? [{ ...who, id, score: total }] : [];
-  });
-  const totals = rankPlayers(entries).map((t): RankedTotal => ({
-    id: t.id,
-    name: t.name,
-    color: t.color,
-    ...avatarOf(t),
-    total: t.score,
-    rank: t.rank,
-  }));
-  return { gameNumber: session.gameNumber, totals };
-}
-
-/** One player's line of the night: their total and rank, none until they have a total (F77). */
-function tonight(room: Room, playerId: string): PlayerView['tonight'] {
-  const night = sessionView(room);
-  const mine = night?.totals.find((t) => t.id === playerId);
-  return night && mine ? { total: mine.total, rank: mine.rank, count: night.totals.length } : null;
-}
-
-/**
  * The results card's data for the phone (F78): top rows only, so 50 phones don't each get every
  * name. Names and scores are already on the Screen; there is no answer or note in it.
  */
 function playerResults(room: Room, ranked: Ranked<Player>[]): PlayerResults {
-  const night = sessionView(room);
   return {
     title: room.set.title,
     ranking: { rows: ranked.slice(0, RESULTS_CARD_ROWS).map(publicPlayer), count: ranked.length },
-    tonight: night && {
-      rows: night.totals.slice(0, RESULTS_CARD_ROWS),
-      count: night.totals.length,
-    },
   };
 }
 

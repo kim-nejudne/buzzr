@@ -24,7 +24,6 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     pointsThisQuestion: 0,
     answerTimer: null,
     buzzTimer: null,
-    tonight: null,
     results: null,
     teams: null,
     choice: null,

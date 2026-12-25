@@ -102,7 +102,7 @@ export function previewView(set: QuestionSet, index: number, reveal = false): Sc
     alsoBuzzed: [],
     lockedOut: [],
     falseStarts: [],
-    session: null,
+    gameNumber: 1,
     teams: null,
     board: null,
     showScoreboard: false,

@@ -2,15 +2,9 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_NAME_MAX, PLAYER_PALETTE, TEAMS } from '../../../shared/constants.js';
-import type { RankedPlayer, RankedTotal, SessionView, TeamView } from '../../../shared/types.js';
+import type { RankedPlayer, TeamView } from '../../../shared/types.js';
 import { pureWidthSizes, textSizesWithoutFloor } from '../test/screenSizes.js';
-import {
-  FinalResults,
-  rankingColumns,
-  REORDER_DELAY_MS,
-  Scoreboard,
-  TONIGHT_ROWS,
-} from './ScreenResults.js';
+import { FinalResults, rankingColumns, REORDER_DELAY_MS, Scoreboard } from './ScreenResults.js';
 
 afterEach(cleanup);
 
@@ -129,53 +123,6 @@ describe('FinalResults full ranking', () => {
   it('keeps 10 players in one column beside the podium, so long names keep their words (F179)', () => {
     render(<FinalResults players={many(10)} />);
     expect(ranking().style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))');
-  });
-});
-
-describe('FinalResults Tonight panel', () => {
-  function total(n: number, name: string, value: number, rank: number): RankedTotal {
-    return { id: `p${n}`, name, color: PLAYER_PALETTE[n - 1]!, total: value, rank };
-  }
-  const tonight = () => screen.queryByRole('region', { name: 'Tonight' });
-  const rows = (region: HTMLElement) => [...region.querySelectorAll('li')];
-
-  it('is absent in game 1', () => {
-    render(<FinalResults players={[player(1, 'Ana', 300, 1)]} session={null} />);
-    expect(tonight()).toBeNull();
-  });
-
-  it('ranks the night totals beside the game ranking, a player who left dimmed', () => {
-    const session: SessionView = {
-      gameNumber: 2,
-      totals: [total(2, 'Ben', 500, 1), total(3, 'Cy', 400, 2), total(1, 'Ana', 400, 2)],
-    };
-    // Cy left during game 2: still in the night, gone from this game.
-    render(
-      <FinalResults
-        players={[player(1, 'Ana', 300, 1), player(2, 'Ben', 100, 2)]}
-        session={session}
-      />,
-    );
-    const panel = tonight()!;
-    expect(rows(panel).map((li) => li.textContent)).toEqual(['1Ben500', '2Cy400', '2Ana400']);
-    expect(rows(panel).map((li) => li.className.includes('opacity-40'))).toEqual([
-      false,
-      true,
-      false,
-    ]);
-    // The game's own ranking still shows this game's scores.
-    const game = screen.getByRole('region', { name: 'Full ranking' });
-    expect(rows(game).map((li) => li.textContent)).toEqual(['1Ana300', '2Ben100']);
-  });
-
-  it(`lists the top ${TONIGHT_ROWS} and counts the rest`, () => {
-    const totals = Array.from({ length: 13 }, (_, i) =>
-      total((i % 8) + 1, `T${i}`, 100 - i, i + 1),
-    );
-    render(<FinalResults players={[player(1, 'Ana', 0, 1)]} session={{ gameNumber: 3, totals }} />);
-    const panel = tonight()!;
-    expect(rows(panel)).toHaveLength(TONIGHT_ROWS);
-    expect(within(panel).getByText('and 3 more')).toBeTruthy();
   });
 });
 
@@ -346,19 +293,6 @@ describe('Scoreboard with teams', () => {
 describe('legibility on any display (F100)', () => {
   const many = (count: number) =>
     Array.from({ length: count }, (_, i) => player((i % 8) + 1, `P${i}`, 0, i + 1));
-  const ranking = (region: string) =>
-    screen.getByRole('region', { name: region }).querySelector<HTMLOListElement>('ol')!;
-  function tonightOf(count: number): SessionView {
-    const totals = many(count).map(({ id, name, color, score, rank }) => ({
-      id,
-      name,
-      color,
-      total: score,
-      rank,
-    }));
-    return { gameNumber: 2, totals };
-  }
-
   it.each([
     [6, 1],
     [7, 2],
@@ -369,11 +303,6 @@ describe('legibility on any display (F100)', () => {
     [50, 4],
   ])('ranks %i players in %i columns, so 24 stay at 24px or more at 1080p', (count, columns) => {
     expect(rankingColumns(count)).toBe(columns);
-  });
-
-  it('beside the Tonight card keeps a ranking of 10 in one column', () => {
-    render(<FinalResults players={many(10)} session={tonightOf(3)} />);
-    expect(ranking('Full ranking').style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))');
   });
 
   it('gives the ranking the card’s remaining height, with rows as tall as their content, so its fit can measure them', () => {
@@ -408,7 +337,7 @@ describe('legibility on any display (F100)', () => {
           />,
         ),
     ],
-    ['the Final screen', () => render(<FinalResults players={many(12)} session={tonightOf(12)} />)],
+    ['the Final screen', () => render(<FinalResults players={many(12)} />)],
     ['an empty Final screen', () => render(<FinalResults players={[]} />)],
   ])('every text size on %s has a floor, and none grows with the width alone', (_, show) => {
     show();
@@ -416,15 +345,14 @@ describe('legibility on any display (F100)', () => {
     expect(pureWidthSizes(document.body)).toEqual([]);
   });
 
-  it('stacks the Final screen in portrait: podium, ranking, then Tonight', () => {
-    render(<FinalResults players={many(3)} session={tonightOf(3)} />);
+  it('stacks the Final screen in portrait: podium, then ranking', () => {
+    render(<FinalResults players={many(3)} />);
     const podium = screen.getByRole('region', { name: 'Podium' });
     const root = podium.parentElement!;
     expect(root.className).toContain('stage-portrait:flex-col');
     expect([...root.children].map((el) => el.getAttribute('aria-label'))).toEqual([
       'Podium',
       'Full ranking',
-      'Tonight',
     ]);
   });
 

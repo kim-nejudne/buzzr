@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RankedPlayer, SessionView, TeamView } from '../../../shared/types.js';
+import type { RankedPlayer, TeamView } from '../../../shared/types.js';
 import { useCopy } from '../lib/copy.js';
 import { ColourDot } from './ColourDot.js';
 import { PlayerAvatar } from './PlayerAvatar.js';
@@ -16,7 +16,7 @@ import { PODIUM_NAME, nameFitSize } from '../lib/nameFit.js';
  */
 const SCREEN_COLUMN = 'pt-[min(2vw,3.5vh)]';
 
-/** A column's label: Full ranking, Tonight. Sofia Sans, sentence case, muted (design.md Rules). */
+/** A column's label: Full ranking. Sofia Sans, sentence case, muted (design.md Rules). */
 const CARD_HEADING =
   'shrink-0 font-sans text-[max(var(--screen-min-body),min(1.6vw,2.9vh))] font-semibold text-muted';
 
@@ -90,20 +90,17 @@ export function Scoreboard({ players, lastOrder, onShown, teams = null }: Scoreb
 
 /**
  * The Final screen: a top-3 podium, then everyone's rank and score (UI spec, Screen view: Final).
- * From game 2, a Tonight card beside the ranking lists the night's totals (F77). With teams on,
- * the podium is the teams' and the full ranking stays the players' (F82).
+ * With teams on, the podium is the teams' and the full ranking stays the players' (F82).
  */
 export function FinalResults({
   players,
-  session = null,
   teams = null,
 }: {
   players: RankedPlayer[];
-  session?: SessionView | null;
   teams?: TeamView[] | null;
 }) {
   const t = useCopy();
-  if (players.length === 0 && !session?.totals.length) {
+  if (players.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <h1 className="font-display text-[max(var(--screen-min-name),min(5vw,8.9vh))] text-muted uppercase">
@@ -112,18 +109,15 @@ export function FinalResults({
       </div>
     );
   }
-  const tonight = session && session.totals.length > 0 ? session.totals : null;
-  // Beside the Tonight card, a long ranking keeps the width its columns need (F77).
-  const rankingFlex = tonight && players.length > 10 ? 'flex-[3]' : 'flex-[2]';
   const podium: PodiumEntry[] = teams ? teamsByRank(teams).map(teamEntry) : players;
   // A 4th team has no step; it is named under the podium, so every team is ranked.
   const offPodium = teams ? podium.filter((team) => team.rank > 3) : [];
   return (
-    // Portrait: the podium, then the ranking, then Tonight, each across the full width (F100).
+    // Portrait: the podium, then the ranking, each across the full width (F100).
     <div className="flex min-h-0 flex-1 gap-[min(3vw,5.34vh)] px-[min(3.75vw,6.67vh)] pt-[1vh] pb-[max(3vh,var(--hint-reserve,0px))] stage-portrait:flex-col">
       <section
         aria-label={teams ? 'Team podium' : 'Podium'}
-        className={`flex min-w-0 flex-col gap-[3vh] ${tonight ? 'flex-[2]' : 'flex-[3]'}`}
+        className="flex min-w-0 flex-[3] flex-col gap-[3vh]"
       >
         <h1 className="shrink-0 font-display text-[max(var(--screen-min-name),min(4.4vw,9vh))] leading-none text-accent uppercase">
           {t('finalResults')}
@@ -144,37 +138,18 @@ export function FinalResults({
       </section>
       <section
         aria-label="Full ranking"
-        className={`${SCREEN_COLUMN} flex min-w-0 ${rankingFlex} flex-col gap-[2vh]`}
+        className={`${SCREEN_COLUMN} flex min-w-0 flex-[2] flex-col gap-[2vh]`}
       >
         <h2 className={CARD_HEADING}>{t('fullRanking')}</h2>
-        {/* Beside the podium the column is narrow, so up to 10 keep one column, as beside the
-            Tonight card; two columns wrapped names mid-word at 1080 and shrank them to 14px at
+        {/* Beside the podium the column is narrow, so up to 10 keep one column; two columns wrapped names mid-word at 1080 and shrank them to 14px at
             720 (F179 playtest). */}
         <RankingList rows={players} dense />
       </section>
-      {tonight && (
-        // The night's totals in a well on a 2px rule edge (`screen-final-*.png`).
-        <section
-          aria-label="Tonight"
-          className="flex min-h-0 min-w-0 flex-[2] flex-col gap-[2vh] self-start border-2 border-edge bg-surface p-[min(1.5vw,2.67vh)]"
-        >
-          <h2 className={CARD_HEADING}>{t('tonight')}</h2>
-          <RankingList rows={tonightRows(tonight.slice(0, TONIGHT_ROWS), players)} dense />
-          {tonight.length > TONIGHT_ROWS && (
-            <p className="shrink-0 text-[max(var(--screen-min-label),min(1.6vw,2.9vh))] text-muted">
-              {t('andMore', { n: tonight.length - TONIGHT_ROWS })}
-            </p>
-          )}
-        </section>
-      )}
     </div>
   );
 }
 
-/** The Tonight card lists the night's top 10: one column, legible beside the game's ranking. */
-export const TONIGHT_ROWS = 10;
-
-/** A row of a ranking list: a player's game score, or their night total. */
+/** A row of a ranking list: a player's game score. */
 interface RankingRow {
   id: string;
   name: string;
@@ -182,22 +157,8 @@ interface RankingRow {
   avatar?: string;
   score: number;
   rank: number;
-  /** Dimmed when false: disconnected, or gone from the room for a night total. */
+  /** Dimmed when false: disconnected. */
   connected: boolean;
-}
-
-/** The night's totals as ranking rows. A player who left keeps a dimmed row, as a disconnected one does. */
-function tonightRows(totals: SessionView['totals'], players: RankedPlayer[]): RankingRow[] {
-  const here = new Map(players.map((p) => [p.id, p.connected]));
-  return totals.map((t) => ({
-    id: t.id,
-    name: t.name,
-    color: t.color,
-    ...(t.avatar !== undefined && { avatar: t.avatar }),
-    score: t.total,
-    rank: t.rank,
-    connected: here.get(t.id) ?? false,
-  }));
 }
 
 /** One name on a podium step: a player, or a team with teams on. */
@@ -334,7 +295,7 @@ const RANKING_MIN_PX = 14;
 
 /**
  * Columns for a ranking with the card to itself: few enough rows that 24 players stay at 24px or
- * more at 1080p, above the host bar (SCR-04). Beside the Tonight card (`dense`) the card is
+ * more at 1080p, above the host bar (SCR-04). Beside the podium (`dense`) the card is
  * narrower, so it keeps one column up to 10.
  */
 export function rankingColumns(count: number): number {
@@ -344,7 +305,7 @@ export function rankingColumns(count: number): number {
 /**
  * Ranked rows of rank, name and score, filling down each column, in `rankingColumns` columns
  * (F100), and the text shrinks to keep 50 on screen. `dense` never uses the largest text, and
- * keeps one column up to 10, for a list in a narrower card: the Final's, beside the podium (F179) and the Tonight card (F77).
+ * keeps one column up to 10, for a list in a narrower card: the Final's, beside the podium (F179).
  * The list takes the card's remaining height, and its text shrinks below the step when the rows
  * would not fit it, so no row is ever cut off (SCR-04).
  *

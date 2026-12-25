@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlayerView, RankedPlayer, RankedTotal, SessionView } from '../../../shared/types.js';
+import type { PlayerView, RankedPlayer } from '../../../shared/types.js';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -34,12 +34,8 @@ function players(n: number): RankedPlayer[] {
   return Array.from({ length: n }, (_, i) => player(i + 1, 100 * (n - i), i + 1));
 }
 
-function total(i: number, value: number, rank: number): RankedTotal {
-  return { id: `p${i}`, name: `Player ${i}`, color: '#22C55E', total: value, rank };
-}
-
-function room(n: number, session: SessionView | null = null) {
-  return { code: 'WXYZ', title: 'Pub Quiz', players: players(n), session };
+function room(n: number) {
+  return { code: 'WXYZ', title: 'Pub Quiz', players: players(n) };
 }
 
 /** A context that records every string drawn, measuring 20px per character. */
@@ -100,26 +96,15 @@ describe('cardLayout', () => {
     ]);
   });
 
-  it('has the night only from game 2, cut to its top 10', () => {
-    expect(cardLayout(cardFromRoom(room(3), DATE)).tonight).toBeNull();
-    const totals = Array.from({ length: 12 }, (_, i) => total(i + 1, 1000 - i, i + 1));
-    const { tonight } = cardLayout(cardFromRoom(room(3, { gameNumber: 2, totals }), DATE));
-    expect(tonight?.rows).toHaveLength(10);
-    expect(tonight?.rows[0]).toMatchObject({ id: 'p1', points: 1000, rank: 1 });
-    expect(tonight?.more).toBe(2);
-  });
-
   it('takes the phone’s results, counting players beyond its top 10', () => {
     const view = {
       results: {
         title: 'Movie Night',
         ranking: { rows: players(10), count: 14 },
-        tonight: { rows: [total(1, 700, 1)], count: 1 },
       },
     } as PlayerView;
     const layout = cardLayout(cardFromPlayer(view, DATE)!);
     expect(layout.ranking.more).toBe(4);
-    expect(layout.tonight).toEqual({ rows: [expect.objectContaining({ points: 700 })], more: 0 });
     expect(cardFromPlayer({ results: null } as PlayerView, DATE)).toBeNull();
   });
 });
@@ -150,13 +135,6 @@ describe('drawResultsCard', () => {
     expect(drawn).toContain('and 3 more');
   });
 
-  it('draws the game and the night side by side from game 2', () => {
-    const session = { gameNumber: 2, totals: [total(9, 900, 1)] };
-    const drawn = draw(cardFromRoom(room(2, session), DATE));
-    expect(drawn).toEqual(expect.arrayContaining(['This game', 'Tonight', 'Player 9', '900']));
-    expect(drawn).not.toContain('Full ranking');
-  });
-
   it('ends a crowded tie on a step in "+N", every name clear of the date', () => {
     const view = {
       ...room(0),
@@ -173,13 +151,7 @@ describe('drawResultsCard', () => {
   });
 
   it('never draws the room code', () => {
-    const totals = [total(1, 400, 1)];
-    for (const input of [
-      cardFromRoom(room(13), DATE),
-      cardFromRoom(room(3, { gameNumber: 3, totals }), DATE),
-    ]) {
-      expect(draw(input).join('\n')).not.toContain('WXYZ');
-    }
+    expect(draw(cardFromRoom(room(13), DATE)).join('\n')).not.toContain('WXYZ');
     expect(JSON.stringify(cardFromRoom(room(3), DATE))).not.toContain('WXYZ');
   });
 

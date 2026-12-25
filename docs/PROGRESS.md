@@ -10,6 +10,19 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F195 — Remove Tonight (2026-12-26)
+**What changed:**
+- The night's totals are gone from the Screen's Final, the remote's Game over, the phone's result and the shared results image. Game 2 and later look like game 1, apart from the "Game N" pill.
+- `Room.session` (totals, identities, carried scores) and `SharedRoomView.session` become one `gameNumber`. `PlayerView.tonight` and `PlayerResults.tonight` are gone. Reaching FINAL no longer tallies anything.
+
+**Decisions:** the F195 row dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F195/run.mjs` with the shared helpers in `.playtest/lib.mjs`: the FINAL of game 2 with nine players on the Screen at 1920×1080, 1280×720 (hosting) and 1080×1920, and on the remote and the phone at 375×667. No console errors. The results image is checked by its unit tests only.
+
+**How to try it:** `npm run dev`, play two games in one room and end the second.
+
 ## F194 — Automatic scoreboard off by default (2026-12-26)
 **What changed:**
 - `DEFAULT_SETTINGS.scoreboardEvery` is 0 (Never). The setting, the Scoreboard button and the standings list are as before.

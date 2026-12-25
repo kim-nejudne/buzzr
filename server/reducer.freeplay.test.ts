@@ -181,10 +181,10 @@ describe('rounds', () => {
     expect(error(ended, { type: 'host:prev' })).toBe(FREE_PLAY_ERROR);
   });
 
-  it('End game tallies the scores from any point of a round', () => {
+  it('End game keeps the scores from any point of a round', () => {
     const final = play(buzzed(), correct, open, { type: 'host:end' });
     expect(final.phase).toBe('FINAL');
-    expect(final.session.totals).toEqual({ p1: 1, p2: 0, p3: 0 });
+    expect(final.players).toMatchObject({ p1: { score: 1 }, p2: { score: 0 }, p3: { score: 0 } });
   });
 });
 

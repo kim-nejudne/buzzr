@@ -195,7 +195,7 @@ function ScreenStage({ view, canHost, send }: StageProps) {
           questionCount={view.questionCount}
           numbered={view.question !== null && view.phase !== 'FINAL'}
           tileLabel={tile ? `${tile.title} · ${tile.points}` : undefined}
-          gameNumber={view.session?.gameNumber}
+          gameNumber={view.gameNumber}
           url={url}
         />
       )}
@@ -229,7 +229,7 @@ function ScreenStage({ view, canHost, send }: StageProps) {
               command={canHost ? command : null}
             />
           ) : view.phase === 'FINAL' ? (
-            <FinalResults players={view.players} session={view.session} teams={view.teams} />
+            <FinalResults players={view.players} teams={view.teams} />
           ) : titleCard ? (
             <TitleCard view={view} />
           ) : view.phase === 'BOARD' && view.board ? (

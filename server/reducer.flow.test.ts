@@ -217,7 +217,7 @@ describe('reduce: host:prev', () => {
 
 describe('reduce: host:end', () => {
   it.each<Phase>(['LOBBY', 'QUESTION', 'OPEN', 'COLLECTING', 'BUZZED', 'REVEAL'])(
-    'moves %s to FINAL and changes nothing else but the session totals',
+    'moves %s to FINAL and changes nothing else',
     (phase) => {
       const before = inPhase(phase, 1, { ...dirty, showScoreboard: true });
       const { room } = ok(act(before, { type: 'host:end' }));
@@ -225,14 +225,6 @@ describe('reduce: host:end', () => {
         ...before,
         phase: 'FINAL',
         lastActivityAt: NOW,
-        session: {
-          ...before.session,
-          totals: { p1: 300, p2: -100 },
-          players: {
-            p1: { name: 'p1', color: '#EF4444', joinedAt: T0 },
-            p2: { name: 'p2', color: '#EF4444', joinedAt: T0 },
-          },
-        },
       });
     },
   );

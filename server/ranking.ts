@@ -1,4 +1,4 @@
-/** What ranking reads: players, and session totals mapped to the same shape (F76). */
+/** What ranking reads of a player. */
 interface Scored {
   score: number;
   joinedAt: number;
