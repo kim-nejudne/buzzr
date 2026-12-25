@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F196 — Pinned category search (2026-12-26)
+**What changed:**
+- `CategoryPicker`: the search box sticks to the top of the page or dialog while the list scrolls, in a 2px amber outline with a 44px **Clear search** button. Host a game and New game both get it.
+- Keep scores now sits under the search box, as `CategoryPicker`'s children. `SetPicker` lost its `extra` slot.
+- A search typed from far down the list scrolls back to the list's start. `scroll-padding-top` keeps a focused set below the box.
+
+**Decisions:** the F196 row dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F196/run.mjs`: New game at 320×568, 375×667, 667×375, 768×1024 and 1280×800, and Host a game at 375×667 and 1280×800. The box stays put while scrolling, no set hides under it when tabbing, and opening the picker leaves the focus on the heading. No console errors.
+
+**Notes for next session:** on a landscape phone the picker shows about two rows between the box and the bar.
+
+**Kim checks:** on a real phone, open New game after a game, scroll down, tap the box and type "geo". The matches should show above the keyboard.
+
+**How to try it:** `npm run dev`, Host a game, and scroll the list.
+
 ## F195 — Remove Tonight (2026-12-26)
 **What changed:**
 - The night's totals are gone from the Screen's Final, the remote's Game over, the phone's result and the shared results image. Game 2 and later look like game 1, apart from the "Game N" pill.

@@ -1498,12 +1498,12 @@ describe('Screen', () => {
     describe('new game', () => {
       const newGame = () => screen.queryByRole('button', { name: 'New game' });
 
-      it('in FINAL the bar offers New game, which opens the picker over the results', () => {
+      it('in FINAL the bar offers New game, which opens the picker over the results', async () => {
         hostScreen(inPhase('FINAL'));
         expect(screen.queryByRole('dialog', { name: 'New game' })).toBeNull();
         fireEvent.click(newGame()!);
         const picker = screen.getByRole('dialog', { name: 'New game' });
-        expect(within(picker).getByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
+        expect(await within(picker).findByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
         // The bar and its shortcuts are off under the picker.
         expect(bar()).toBeNull();
         expect(screen.getByRole('region', { name: 'Podium' })).toBeTruthy();

@@ -17,8 +17,6 @@ interface SetPickerProps {
    * preview shows answers.
    */
   onPreview?: (set: QuestionSet) => void;
-  /** Under the heading, such as Keep scores: the bar stays one or two rows high. */
-  extra?: ReactNode;
   /** An error about the pick, above the main action. */
   message?: ReactNode;
   /** Create room, or Start new game. */
@@ -46,7 +44,6 @@ export function SetPicker({
   browser,
   selected,
   onPreview,
-  extra,
   message,
   action,
   children,
@@ -74,7 +71,6 @@ export function SetPicker({
             </p>
           </div>
         </div>
-        {extra}
       </div>
       <div className="flex min-w-0 flex-col">{browser}</div>
       <aside

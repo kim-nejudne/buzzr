@@ -283,6 +283,7 @@ export function NewGamePicker({
                 {picking && (
                   <CategoryPicker
                     id="new-game"
+                    inDialog
                     sections={sections}
                     selectedKey={selectedKey}
                     onSelect={setSelectedKey}
@@ -301,13 +302,14 @@ export function NewGamePicker({
                         <BuiltInSetsError onRetry={retryBuiltIns} retrying={picking.retrying} />
                       )
                     }
-                  />
+                  >
+                    {keepScoresBox}
+                  </CategoryPicker>
                 )}
               </>
             }
             selected={pick && { set: pick.set, ticket: ticketOf(pick, checkPlayable(pick.set).ok) }}
             onPreview={preview && !locked ? setPreviewing : undefined}
-            extra={keepScoresBox}
             message={
               error && (
                 <p role="alert" className="text-center text-stop">

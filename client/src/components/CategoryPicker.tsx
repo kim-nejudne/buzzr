@@ -1,4 +1,11 @@
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { DIFFICULTIES } from '../../../shared/constants.js';
 import type { Difficulty, QuestionSet } from '../../../shared/types.js';
 import {
@@ -12,6 +19,7 @@ import {
   type PickerSections,
   type SetTile,
 } from '../lib/categoryCards.js';
+import { HOVER } from '../lib/hover.js';
 import { DIFFICULTY_LABELS } from '../lib/setLabels.js';
 import { CHOICE_TILE, INPUT, LABEL, RULED, SET_CARD } from '../lib/ui.js';
 import { CategoryRow, LEVEL_WORD, LevelTile } from './CategoryRow.js';
@@ -33,13 +41,17 @@ interface CategoryPickerProps {
   buildDisabled?: boolean;
   /** Shown at the top of Built-in: the built-ins failed to load, with Retry. */
   builtInError?: ReactNode;
+  /** In a dialog that scrolls and is padded by 24px, as `SetPicker`'s. */
+  inDialog?: boolean;
+  /** Between the search box and the list, such as Keep scores. */
+  children?: ReactNode;
 }
 
 /** Two columns on a phone, three once the picker has 36rem (a tablet, or beside the ticket). */
 const GRID = 'grid grid-cols-2 gap-2.5 @xl:grid-cols-3 @xl:gap-3';
 
 /**
- * **Host a game** and **New game**'s list (F131, F139): a search box, this browser's sets as tiles,
+ * **Host a game** and **New game**'s list (F131, F139): a search box that stays in view (F196), this browser's sets as tiles,
  * then a row per built-in category with an Easy / Medium / Hard tile each (`CategoryRow`, shared with
  * `/sets`), other built-ins as tiles, and **Build a game** last. Every level and tile is a native
  * radio of one group, so the arrow keys move between them; a click on a row's body picks the level
@@ -55,6 +67,8 @@ export function CategoryPicker({
   onBuild,
   buildDisabled = false,
   builtInError,
+  inDialog = false,
+  children,
 }: CategoryPickerProps) {
   const [query, setQuery] = useState('');
   // The level a row's body picks: the last one chosen on a tile.
@@ -62,6 +76,20 @@ export function CategoryPicker({
   const shown = searchSections(sections, query);
   const items = [...shown.yours, ...shown.builtIn];
   const name = `${id}-set`;
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // A search from far down the list: bring the list's start back, or the first matches would be
+  // above the box. The box is that far down only while it is stuck. The root's negative scroll margin
+  // undoes most of the page's scroll padding, which is there for the sets (index.css).
+  useLayoutEffect(() => {
+    const [root, box] = [rootRef.current, boxRef.current];
+    if (!root || !box) return;
+    const top = (el: Element) => el.getBoundingClientRect().top;
+    if (top(box) > top(root) + 1) root.scrollIntoView({ block: 'start' });
+  }, [query]);
 
   function search(next: string) {
     setQuery(next);
@@ -190,25 +218,48 @@ export function CategoryPicker({
 
   return (
     // A container: the columns follow the room the picker has, not the window.
-    <div className="@container flex min-w-0 flex-col gap-4">
-      <label className="relative block">
-        <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted">
-          <Icon name="search" className="size-5" />
-        </span>
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => search(event.target.value)}
-          onKeyDown={onSearchKey}
-          disabled={disabled}
-          aria-label="Search sets"
-          placeholder="Search categories or sets"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="search"
-          className={`${INPUT} py-2.5 pl-12 font-sans text-lg font-medium placeholder:text-muted disabled:opacity-40`}
-        />
-      </label>
+    <div ref={rootRef} className="@container flex min-w-0 -scroll-mt-20 flex-col gap-4">
+      {/* Always in view while the list scrolls, on the ground so rows pass under it (F196). A
+          dialog's sticky area ends at its 24px padding, so there it sits that much higher. */}
+      <div
+        ref={boxRef}
+        data-sticky-search=""
+        className={`sticky z-10 -mx-2 bg-bg px-2 pb-2 ${inDialog ? '-top-6 -mt-3 pt-3' : 'top-0 -mt-2 pt-2'}`}
+      >
+        <label className="relative block">
+          <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-accent">
+            <Icon name="search" className="size-6" />
+          </span>
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(event) => search(event.target.value)}
+            onKeyDown={onSearchKey}
+            disabled={disabled}
+            aria-label="Search sets"
+            placeholder="Search categories or sets"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
+            className={`${INPUT} border-2 border-accent! py-2.5 ${query === '' ? 'pr-3' : 'pr-14'} pl-13 text-lg text-ellipsis font-medium placeholder:text-muted disabled:opacity-40 [&::-webkit-search-cancel-button]:hidden`}
+          />
+        </label>
+        {query !== '' && !disabled && (
+          <button
+            type="button"
+            onClick={() => {
+              search('');
+              inputRef.current?.focus();
+            }}
+            aria-label="Clear search"
+            className={`absolute right-3.5 grid size-11 place-items-center rounded-control text-ink ${HOVER} ${inDialog ? 'top-[1.125rem]' : 'top-3.5'}`}
+          >
+            <Icon name="x" className="size-5" />
+          </button>
+        )}
+      </div>
+      {children}
       <fieldset
         disabled={disabled}
         className={`flex min-w-0 flex-col gap-6 ${disabled ? 'pointer-events-none opacity-60' : ''}`}

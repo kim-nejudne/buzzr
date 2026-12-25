@@ -45,6 +45,12 @@
   }
 }
 
+/* The picker's search box stuck to the top (F196): a focused set stops below it. */
+html:has([data-sticky-search]),
+[role='dialog']:has([data-sticky-search]) {
+  scroll-padding-top: 6rem;
+}
+
 /*
  * The Tailwind colour names the code already uses, re-pointed at the Marquee roles in tokens.css
  * (DECISIONS M31, M32, F174). Player colours are separate and come from PLAYER_PALETTE in shared/constants.

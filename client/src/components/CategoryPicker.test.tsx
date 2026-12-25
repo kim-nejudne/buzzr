@@ -182,4 +182,47 @@ describe('CategoryPicker', () => {
     const builtIn = screen.getByRole('group', { name: 'Built-in' });
     expect(builtIn.querySelector('h3')!.nextElementSibling!.textContent).toBe('3');
   });
+
+  describe('the pinned search box (F196)', () => {
+    const box = () => screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search sets' });
+    const clear = () => screen.queryByRole('button', { name: 'Clear search' });
+
+    it('sticks to the top, outside the list it searches', () => {
+      renderPicker();
+      const pinned = box().closest('[data-sticky-search]')!;
+      expect(pinned.className).toContain('sticky');
+      expect(pinned.querySelector('[type=radio]')).toBeNull();
+    });
+
+    it('has a clear button only while it holds text; it empties the box and keeps the focus there', () => {
+      renderPicker();
+      expect(clear()).toBeNull();
+      const all = screen.getAllByRole('radio').length;
+      fireEvent.change(box(), { target: { value: 'movies' } });
+      expect(screen.getAllByRole('radio').length).toBeLessThan(all);
+      expect(clear()!.className).toContain('size-11');
+      fireEvent.click(clear()!);
+      expect(box().value).toBe('');
+      expect(document.activeElement).toBe(box());
+      expect(screen.getAllByRole('radio')).toHaveLength(all);
+      expect(clear()).toBeNull();
+    });
+
+    it('brings the start of the list back when a search starts from far down it', () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderPicker();
+      const pinned = box().closest<HTMLElement>('[data-sticky-search]')!;
+      const at = (el: Element, top: number) =>
+        vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 0, 0));
+      at(pinned, 0);
+      at(pinned.parentElement!, 0);
+      fireEvent.change(box(), { target: { value: 'm' } });
+      expect(scroll).not.toHaveBeenCalled();
+      at(pinned.parentElement!, -900);
+      fireEvent.change(box(), { target: { value: 'mo' } });
+      expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+  });
 });

@@ -195,7 +195,7 @@ describe('NewGamePicker', () => {
     expect(putBody(fetch).keepScores).toBe(true);
   });
 
-  it('puts Cancel, Keep scores, then the search box first in tab order after the heading (LND-04)', async () => {
+  it('puts Cancel, the search box, then Keep scores first in tab order after the heading (LND-04, F196)', async () => {
     renderPicker();
     await options();
     const order = [...dialog().querySelectorAll<HTMLElement>('input, button')].filter(
@@ -203,9 +203,13 @@ describe('NewGamePicker', () => {
     );
     expect(order.slice(0, 3)).toEqual([
       within(dialog()).getByRole('button', { name: 'Cancel' }),
-      within(dialog()).getByRole('checkbox', { name: 'Keep scores' }),
       within(dialog()).getByRole('searchbox', { name: 'Search sets' }),
+      within(dialog()).getByRole('checkbox', { name: 'Keep scores' }),
     ]);
+    // Opening the picker must not open a phone's keyboard.
+    expect(document.activeElement).toBe(
+      within(dialog()).getByRole('heading', { name: 'New game' }),
+    );
   });
 
   it('scrolls as a whole, list included, and widens to two panes at lg (LND-06)', async () => {

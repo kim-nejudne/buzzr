@@ -578,12 +578,12 @@ describe('Host remote', () => {
         });
       });
 
-      it('New game in the action bar opens the picker over the remote', () => {
+      it('New game in the action bar opens the picker over the remote', async () => {
         remote(final([player(1)]));
         expect(screen.queryByRole('dialog', { name: 'New game' })).toBeNull();
         fireEvent.click(within(bar()).getByRole('button', { name: 'New game' }));
         const picker = screen.getByRole('dialog', { name: 'New game' });
-        expect(within(picker).getByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
+        expect(await within(picker).findByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
         fireEvent.click(within(picker).getByRole('button', { name: 'Cancel' }));
         expect(screen.queryByRole('dialog', { name: 'New game' })).toBeNull();
       });

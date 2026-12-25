@@ -481,13 +481,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F195 Remove Tonight
 
-- [ ] F196 Pinned category search
-  - Spec: Proposed spec changes, Game night fixes (Set picker)
-  - Done when:
-    - The search box comes before Keep scores and stays in view while the list scrolls, in Host a game and New game.
-    - It stands out from the list, and has a 44px clear button when it holds text. Clearing keeps the focus in the box.
-    - Opening the picker does not open the keyboard. Focus never lands under the pinned box.
-  - Tests: picker tests for the order and the clear button. Playtest at 375×667, 667×375 and 1280×800.
+- [x] F196 Pinned category search
 
 - [ ] F197 Category and level on the phones
   - Spec: Proposed spec changes, Game night fixes (Player view, Host remote)
