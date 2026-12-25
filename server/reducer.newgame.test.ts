@@ -70,6 +70,7 @@ function finished(overrides: Partial<Room> = {}): Room {
         teams: 2,
         choiceSeconds: 20,
         copy: 'taglish',
+        freePlayPoints: 5,
       },
       ...overrides,
     }),

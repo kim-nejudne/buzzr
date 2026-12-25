@@ -92,6 +92,7 @@ export function previewView(set: QuestionSet, index: number, reveal = false): Sc
     role: 'screen',
     code: '',
     title: set.title,
+    freePlay: false,
     phase: reveal ? 'REVEAL' : 'QUESTION',
     questionIndex: index,
     questionCount: set.questions.length,

@@ -217,6 +217,7 @@ describe('reduce: host:settings', () => {
       teams: 0,
       choiceSeconds: 10,
       copy: 'en',
+      freePlayPoints: 1,
     });
     expect(room.phase).toBe(phase);
     expect(effects).toEqual([]);
@@ -233,6 +234,7 @@ describe('reduce: host:settings', () => {
       teams: 3,
       choiceSeconds: 20,
       copy: 'taglish',
+      freePlayPoints: 10,
     } as const;
     const room = step(inPhase('LOBBY'), { type: 'host:settings', settings });
     expect(room.settings).toEqual({ wrongPenalty: false, ...settings });
@@ -255,6 +257,7 @@ describe('reduce: host:settings', () => {
       teams: 0,
       choiceSeconds: 10,
       copy: 'en',
+      freePlayPoints: 1,
     });
   });
 

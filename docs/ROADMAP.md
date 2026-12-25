@@ -485,7 +485,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 - New phone and Screen text goes in `client/src/lib/copy.ts` in English and Taglish. Kim reviews the Taglish.
 - New controls follow `design.md` (Marquee).
 
-- [ ] F185 Reducer: Free play rounds
+- [x] F185 Reducer: Free play rounds
 
 - [ ] F186 Create and switch Free play rooms over HTTP
 

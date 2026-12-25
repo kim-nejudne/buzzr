@@ -3,10 +3,26 @@ import type { QuestionSet, Room, RoomSettings } from '../shared/types.js';
 export interface NewRoom {
   code: string;
   hostTokenHash: string;
-  set: QuestionSet;
+  /** Null for Free play, which has no question set (F185). */
+  set: QuestionSet | null;
   settings: RoomSettings;
   /** Wall-clock ms (`Date.now`), so the sweeper can compare `lastActivityAt`. */
   now: number;
+}
+
+/**
+ * What a Free play room holds in place of a question set (F185): the title the devices show, and no
+ * questions. Made here only: `questionSetSchema` refuses a set with none.
+ */
+export function freePlaySet(now: number): QuestionSet {
+  return {
+    id: 'free-play',
+    title: 'Free play',
+    questions: [],
+    createdAt: now,
+    updatedAt: now,
+    schemaVersion: 1,
+  };
 }
 
 /** A fresh room in LOBBY with no players. Pure: the code and token hash come from the caller. */
@@ -14,7 +30,8 @@ export function createRoom({ code, hostTokenHash, set, settings, now }: NewRoom)
   return {
     code,
     hostTokenHash,
-    set,
+    set: set ?? freePlaySet(now),
+    freePlay: set === null,
     settings: { ...settings },
     players: {},
     kickedIds: [],

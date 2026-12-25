@@ -18,6 +18,7 @@ function makeRoom(code: string, lastActivityAt = T0): Room {
       updatedAt: T0,
       schemaVersion: 1,
     },
+    freePlay: false,
     settings: { ...DEFAULT_SETTINGS },
     players: {},
     kickedIds: [],

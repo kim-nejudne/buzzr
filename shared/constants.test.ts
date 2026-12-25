@@ -14,6 +14,8 @@ import {
   DEFAULT_PORT,
   DEFAULT_SETTINGS,
   FALSE_START_MS_CHOICES,
+  FREE_PLAY_POINTS_CHOICES,
+  FREE_PLAY_SETTINGS,
   PLAYER_PALETTE,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -61,7 +63,14 @@ describe('shared constants', () => {
       teams: 0,
       choiceSeconds: 10,
       copy: 'en',
+      freePlayPoints: 1,
     });
+  });
+
+  it('starts Free play at 1 point a round, with no automatic scoreboard (F185)', () => {
+    expect(FREE_PLAY_SETTINGS).toEqual({ ...DEFAULT_SETTINGS, scoreboardEvery: 0 });
+    expect(FREE_PLAY_SETTINGS.freePlayPoints).toBe(1);
+    expect(FREE_PLAY_POINTS_CHOICES).toEqual([1, 5, 10, 100]);
   });
 
   it('gives a choice question 5 to 30 seconds, 10 by default', () => {

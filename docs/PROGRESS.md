@@ -10,6 +10,22 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F185 — Reducer: Free play rounds (2026-12-25)
+**What changed:**
+- `Room.freePlay`, `RoomSettings.freePlayPoints` (1, 5, 10 or 100; default 1) and `freePlay` on all three views. `createRoom({set: null})` makes a Free play room with an empty set titled "Free play".
+- `server/reducer.ts`: in Free play REVEAL is the locked pause between rounds. `host:open` there starts and opens the next round (`nextRound`), and `host:reveal` is Clear. Half, Next, Previous and a board pick are refused with `FREE_PLAY_ERROR`.
+- `withRoundEnd` handles every way into and out of that pause in one place: false starts, the automatic scoreboard and the 1.5 s auto-open.
+- New `server/reducer.freeplay.test.ts`; Free play cases in the views, schema and constants tests.
+
+**Decisions:** the F185 rows dated 2026-12-25 in DECISIONS.md.
+
+**Notes for next session:**
+- Nothing makes a Free play room yet: F186 adds the HTTP bodies. Send `FREE_PLAY_SETTINGS`, not `DEFAULT_SETTINGS`.
+- `host:newGame` with a set turns `freePlay` off. F186 adds the way into Free play and the `scoreboardEvery` switch.
+- The new required fields meant adding `freePlayPoints` to three existing settings fixtures (`reducer.admin`, `reducer.newgame`, `constants`) and `freePlay` to the room and view fixtures. No existing behaviour assertion changed.
+
+**How to try it:** `npx vitest run server/reducer.freeplay.test.ts`. There is no UI.
+
 ## F184 — Redesign sweep and handoff (2026-11-26)
 **What changed:**
 - **Sweep** (`sloplint client/src --genre playful --scope app --render --kept` on `/`, `/sets`, `/play/<code>`, `/screen/<code>`, `/host/<code>`, `/admin`; dev server with `ADMIN_PASSWORD_HASH`, `GENERATE_FAKE=1`; `.playtest/F184/kept.txt`):

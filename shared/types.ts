@@ -127,6 +127,9 @@ export type FalseStartMs = 0 | 500 | 1000;
 /** How many teams play; 0 turns teams off. */
 export type TeamCount = 0 | 2 | 3 | 4;
 
+/** What Correct is worth in Free play, where no question sets the points (F185). */
+export type FreePlayPoints = 1 | 5 | 10 | 100;
+
 /** The language of the phone's and the Screen's game strings (F91). */
 export type CopyLanguage = 'en' | 'taglish';
 
@@ -141,6 +144,7 @@ export interface RoomSettings {
   teams: TeamCount; // default 0 = off
   choiceSeconds: number; // 5–30, default 10: how long a choice question takes answers (F85)
   copy: CopyLanguage; // default 'en': the phone's and the Screen's language (F91)
+  freePlayPoints: FreePlayPoints; // default 1: points per round, used in Free play only (F185)
 }
 
 /** The buzz winner's answer time. `endsAt` is wall-clock ms and never leaves the server. */
@@ -177,7 +181,9 @@ export interface TypedAnswers {
 export interface Room {
   code: string;
   hostTokenHash: string; // store a hash, never the raw token
-  set: QuestionSet; // without image blobs
+  set: QuestionSet; // without image blobs; an empty one in Free play
+  // SPEC-QUESTION: Free play is not in the spec yet; see DECISIONS (F185).
+  freePlay: boolean; // no question set: a "question" is a round, and rounds have no last one
   settings: RoomSettings;
   players: Record<string, Player>;
   kickedIds: string[];
@@ -191,7 +197,7 @@ export interface Room {
   falseStarts: string[]; // playerIds who pressed in QUESTION, until a later opening of the question
   winnerId: string | null;
   lockedOut: string[]; // playerIds wrong this question
-  judgements: Judgement[]; // whole game, enables undo
+  judgements: Judgement[]; // whole game, enables undo; this round only in Free play (F185)
   reopenAt: number | null; // wall-clock ms; set in BUZZED while a wrong answer waits to reopen
   undo: UndoPoint[]; // one per judgement of this question, newest last
   answerTimer: AnswerTimer | null; // set in BUZZED while the winner's answer time runs
@@ -201,7 +207,9 @@ export interface Room {
   answeringTimer: AnsweringTimer | null; // set in ANSWERING while the answer time runs
   // SPEC-QUESTION: typed is not in the spec's Room; see DECISIONS (F87).
   typed: TypedAnswers | null; // set from ANSWERING on a typed question until the question changes
-  autoOpenAt: number | null; // wall-clock ms; set in QUESTION while question 1's title card holds auto-open
+  // wall-clock ms; set in QUESTION while question 1's title card holds auto-open, and in Free play's
+  // REVEAL while the next round waits to auto-open (F185)
+  autoOpenAt: number | null;
   hostDevices: number; // connected host remotes (not a Screen holding the token)
   session: Session; // the night's games in this room
   usedQuestionIds: string[]; // category board tiles already picked this game (F89)
@@ -353,6 +361,8 @@ export interface BoardView {
 interface SharedRoomView {
   code: string;
   title: string;
+  /** No question set: `questionIndex` counts rounds and `questionCount` is 0 (F185). */
+  freePlay: boolean;
   phase: Phase;
   questionIndex: number; // -1 in lobby
   questionCount: number;
@@ -427,6 +437,8 @@ export interface LobbyPlayer {
 export interface PlayerView {
   role: 'player';
   code: string;
+  /** As `SharedRoomView.freePlay` (F185). */
+  freePlay: boolean;
   phase: Phase;
   questionIndex: number;
   questionCount: number;

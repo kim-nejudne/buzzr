@@ -520,6 +520,19 @@ describe('createRoomBodySchema', () => {
     );
   });
 
+  it('takes 1, 5, 10 or 100 points for a Free play round, and requires it (F185)', () => {
+    const settings = clientPayloadSchemas['host:settings'];
+    for (const freePlayPoints of [1, 5, 10, 100]) {
+      expect(settings.safeParse({ freePlayPoints }).success, String(freePlayPoints)).toBe(true);
+    }
+    for (const freePlayPoints of [0, 2, -1, 1.5, '1', null]) {
+      expect(settings.safeParse({ freePlayPoints }).success, String(freePlayPoints)).toBe(false);
+    }
+    const without: Partial<RoomSettings> = { ...DEFAULT_SETTINGS };
+    delete without.freePlayPoints;
+    expect(createRoomBodySchema.safeParse({ set: set(), settings: without }).success).toBe(false);
+  });
+
   it('player:answer takes a choice index A–D, nothing else (F85)', () => {
     const answer = clientPayloadSchemas['player:answer'];
     for (const choice of [0, 1, 2, 3]) expect(answer.safeParse({ choice }).success).toBe(true);

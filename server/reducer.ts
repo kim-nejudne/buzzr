@@ -38,6 +38,9 @@ export const NOT_TYPED_ERROR = 'Not a typed question';
 export const NOT_ON_BOARD_ERROR = 'Not a tile on the board';
 export const TILE_USED_ERROR = 'That tile has been played';
 
+/** The error for an action that needs a question: Half, Next, Previous or a board pick (F185). */
+export const FREE_PLAY_ERROR = 'Not in Free play';
+
 /** The error for a team move, or a change of team count, during a question or after the game. */
 export const TEAMS_PHASE_ERROR = 'Teams can change only in the lobby or between questions';
 
@@ -135,7 +138,69 @@ export function reduce(room: Room, action: Action, now: number, mono?: number): 
   if (!result.ok || result.room === room) return result;
   const answered = withAnswersIn(result.room);
   const stamped = withOpening(room, { ...answered, lastActivityAt: now }, mono);
-  return withAnsweringTimer(room, withBuzzTimer(room, { ...result, room: stamped }, now), now);
+  const timed = withAnsweringTimer(
+    room,
+    withBuzzTimer(room, { ...result, room: stamped }, now),
+    now,
+  );
+  return withRoundEnd(room, action, timed, now);
+}
+
+/**
+ * Free play only: what goes with a round's end, in one place for every path into and out of REVEAL,
+ * the locked pause between rounds (DECISIONS F185). On the way in, the round's false starts go, so
+ * the ones recorded in REVEAL belong to the next opening; the scoreboard shows when it is due; and
+ * with auto-open on, a judged or cleared buzz schedules the next round. A round nobody buzzed in
+ * waits for the host, so an empty room never loops. On the way out (a new round or an undo), a
+ * pending auto-open and the scoreboard go; End game leaves the scoreboard as it is.
+ */
+function withRoundEnd(before: Room, action: Action, result: Done, now: number): Done {
+  const { room } = result;
+  if (!room.freePlay || (room.phase === 'REVEAL') === (before.phase === 'REVEAL')) return result;
+  if (room.phase !== 'REVEAL') {
+    const showScoreboard = room.phase === 'FINAL' && room.showScoreboard;
+    return { ...result, room: { ...room, autoOpenAt: null, showScoreboard } };
+  }
+
+  const every = room.settings.scoreboardEvery;
+  const showScoreboard = every > 0 && (room.questionIndex + 1) % every === 0;
+  const ended: Room = { ...room, falseStarts: [], showScoreboard };
+  const buzzDealtWith =
+    before.phase === 'BUZZED' && (action.type === 'host:judge' || action.type === 'host:reveal');
+  if (!room.settings.autoOpenBuzzers || !buzzDealtWith) return { ...result, room: ended };
+
+  const at = now + REOPEN_DELAY_MS;
+  const { questionIndex, openingCounter } = room;
+  return {
+    ...result,
+    room: { ...ended, autoOpenAt: at },
+    effects: [
+      ...result.effects,
+      { type: 'schedule', at, action: { type: 'autoOpen', questionIndex, openingCounter, at } },
+    ],
+  };
+}
+
+/** Free play's REVEAL, between rounds: `host:open` starts the next one from here (F185). */
+function betweenRounds(room: Room): boolean {
+  return room.freePlay && room.phase === 'REVEAL';
+}
+
+/**
+ * The next Free play round, opened at once, with the false starts of the pause before it. The last
+ * round's judgements go: undo and the views read the current round only, and rounds have no limit,
+ * so the list would grow all night (F185).
+ */
+function nextRound(room: Room): Room {
+  const { falseStarts, questionIndex } = room;
+  return opened({
+    ...room,
+    ...clearedQuestion,
+    falseStarts,
+    judgements: [],
+    phase: 'QUESTION',
+    questionIndex: questionIndex + 1,
+  });
 }
 
 /**
@@ -154,12 +219,14 @@ function withAnswersIn(room: Room): Room {
 
 /**
  * Stamps a new opening's monotonic start, so every path that opens the buzzers sets it in one
- * place. Only the opening that follows the false starts keeps them: one from any other phase (a
- * reopen after a wrong answer, a kick that empties the window) clears them (DECISIONS F71).
+ * place. Only the opening that follows the false starts keeps them, from QUESTION or from Free
+ * play's pause between rounds: one from any other phase (a reopen after a wrong answer, a kick that
+ * empties the window) clears them (DECISIONS F71, F185).
  */
 function withOpening(before: Room, room: Room, mono: number | undefined): Room {
   if (room.openingCounter === before.openingCounter) return room;
-  const falseStarts = before.phase === 'QUESTION' ? room.falseStarts : [];
+  const locked = before.phase === 'QUESTION' || betweenRounds(before);
+  const falseStarts = locked ? room.falseStarts : [];
   return { ...room, openedAt: mono ?? null, falseStarts };
 }
 
@@ -345,7 +412,8 @@ function playerBuzz(
   const player = room.players[playerId];
   if (!player) return fail('Unknown player');
   // A choice or typed question has no buzzer, so a press before it opens is no false start (F85).
-  if (room.phase === 'QUESTION' && room.settings.falseStartMs > 0 && !takesAnswers(room)) {
+  const locked = (room.phase === 'QUESTION' && !takesAnswers(room)) || betweenRounds(room);
+  if (locked && room.settings.falseStartMs > 0) {
     return falseStart(room, playerId);
   }
   // Anything else that does not count is ignored silently: no error, no penalty (fairness rules).
@@ -674,19 +742,20 @@ function buzzTimeUp(
 
 /**
  * Question 1's title card has had its time: open the buzzers, as auto-open would have at the
- * start. Stale unless the room still shows that question, waiting on that same hold (DECISIONS F66).
+ * start. In Free play it is the pause after a round instead, and the next round opens (F185). Stale
+ * unless the room still shows that question, waiting on that same hold (DECISIONS F66).
  */
 function autoOpen(
   room: Room,
   { questionIndex, openingCounter, at }: Extract<TimerAction, { type: 'autoOpen' }>,
 ): ReduceResult {
   const fresh =
-    room.phase === 'QUESTION' &&
+    (room.phase === 'QUESTION' || betweenRounds(room)) &&
     room.autoOpenAt === at &&
     room.questionIndex === questionIndex &&
     room.openingCounter === openingCounter;
   if (!fresh) return done(room);
-  return done(opened(room));
+  return done(betweenRounds(room) ? nextRound(room) : opened(room));
 }
 
 function hostJudge(
@@ -697,9 +766,12 @@ function hostJudge(
   if (room.phase !== 'BUZZED' || !room.winnerId) return fail(WRONG_PHASE_ERROR);
   // SPEC-QUESTION: the wait before a reopen is BUZZED with reopenAt set; see DECISIONS #5.
   if (!canJudge(room)) return fail('Already judged');
+  if (room.freePlay && result === 'half') return fail(FREE_PLAY_ERROR);
 
   const playerId = room.winnerId;
-  const points = room.set.questions[room.questionIndex]?.points ?? 0;
+  const points = room.freePlay
+    ? room.settings.freePlayPoints
+    : (room.set.questions[room.questionIndex]?.points ?? 0);
   // SPEC-QUESTION: undo after a reopen restores this snapshot; see DECISIONS #6.
   const point = { buzzes: room.buzzes, windowStartedAt: room.windowStartedAt, winnerId: playerId };
   const marked: Room = { ...room, undo: [...room.undo, point], answerTimer: null };
@@ -931,6 +1003,7 @@ function hostSettings(
     teams,
     choiceSeconds,
     copy,
+    freePlayPoints,
   } = room.settings;
   const merged: Room = {
     ...room,
@@ -945,6 +1018,7 @@ function hostSettings(
       teams: settings.teams ?? teams,
       choiceSeconds: settings.choiceSeconds ?? choiceSeconds,
       copy: settings.copy ?? copy,
+      freePlayPoints: settings.freePlayPoints ?? freePlayPoints,
     },
   };
   return done(teamsChange ? regrouped(merged) : merged);
@@ -1015,6 +1089,7 @@ function hostNewGame(
     ...clearedQuestion,
     session: { ...room.session, gameNumber: room.session.gameNumber + 1, carried },
     set,
+    freePlay: false,
     phase: 'LOBBY',
     questionIndex: -1,
     judgements: [],
@@ -1057,7 +1132,8 @@ function hostStart(room: Room, now: number): ReduceResult {
   if (Object.keys(room.players).length === 0) return fail('Wait for at least one player to join');
   // A board game starts on the board; auto-open waits for the first pick (F89).
   if (room.set.board) return done(onBoard(room));
-  if (!room.settings.autoOpenBuzzers) return done(enterQuestion(room, 0));
+  // Free play has no title card to wait out, so auto-open opens round 1 at once (F185).
+  if (!room.settings.autoOpenBuzzers || room.freePlay) return done(enterQuestion(room, 0));
   // Auto-open waits out the Screen's title card, so nobody can buzz on a question still hidden
   // behind it (DECISIONS F66). The host may open sooner.
   const at = now + TITLE_CARD_MS;
@@ -1069,6 +1145,7 @@ function hostStart(room: Room, now: number): ReduceResult {
 }
 
 function hostOpen(room: Room): ReduceResult {
+  if (betweenRounds(room)) return done(nextRound(room));
   if (room.phase !== 'QUESTION') return fail(WRONG_PHASE_ERROR);
   // The overlay hides when play moves on (DECISIONS #7).
   return done(opened({ ...room, showScoreboard: false }));
@@ -1098,6 +1175,7 @@ function revealed(room: Room): Room {
 }
 
 function hostNext(room: Room): ReduceResult {
+  if (room.freePlay) return fail(FREE_PLAY_ERROR);
   if (room.phase !== 'REVEAL') return fail(WRONG_PHASE_ERROR);
   // On a board set, the questions finished are the tiles picked (F89).
   const finished = room.set.board ? room.usedQuestionIds.length : room.questionIndex + 1;
@@ -1112,6 +1190,7 @@ function hostNext(room: Room): ReduceResult {
 }
 
 function hostPrev(room: Room): ReduceResult {
+  if (room.freePlay) return fail(FREE_PLAY_ERROR);
   if (room.phase !== 'REVEAL' && !QUESTION_PHASES.includes(room.phase)) {
     return fail(WRONG_PHASE_ERROR);
   }
@@ -1131,6 +1210,7 @@ function hostPick(
   room: Room,
   { questionIndex }: Extract<Action, { type: 'host:pick' }>,
 ): ReduceResult {
+  if (room.freePlay) return fail(FREE_PLAY_ERROR);
   if (room.phase !== 'BOARD') return fail(WRONG_PHASE_ERROR);
   const id = room.set.questions[questionIndex]?.id;
   if (id === undefined || !boardTiles(room).includes(id)) return fail(NOT_ON_BOARD_ERROR);

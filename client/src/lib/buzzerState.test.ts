@@ -7,6 +7,7 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
   const base: Omit<PlayerView, 'canBuzz'> = {
     role: 'player',
     code: 'WXYZ',
+    freePlay: false,
     phase: 'LOBBY',
     questionIndex: -1,
     questionCount: 10,

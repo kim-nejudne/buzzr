@@ -93,6 +93,7 @@ function playerView(room: Room, playerId: string): PlayerView {
   return {
     role: 'player',
     code: room.code,
+    freePlay: room.freePlay,
     phase: room.phase,
     questionIndex: room.questionIndex,
     questionCount: room.set.questions.length,
@@ -152,6 +153,7 @@ function shared(room: Room) {
   return {
     code: room.code,
     title: room.set.title,
+    freePlay: room.freePlay,
     phase: room.phase,
     questionIndex: room.questionIndex,
     questionCount: room.set.questions.length,

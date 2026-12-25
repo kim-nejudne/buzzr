@@ -94,6 +94,7 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
   return {
     role: 'host',
     code: 'WXYZ',
+    freePlay: false,
     title: 'Sample quiz',
     phase: 'LOBBY',
     questionIndex: -1,

@@ -18,6 +18,7 @@ import {
   CHOICES_MAX,
   CHOICES_MIN,
   FALSE_START_MS_CHOICES,
+  FREE_PLAY_POINTS_CHOICES,
   GENERATE_COUNT_MAX,
   GENERATE_COUNT_MIN,
   GENERATE_GUIDANCE_MAX,
@@ -281,6 +282,7 @@ export const roomSettingsSchema = z.object({
   teams: z.literal(TEAM_COUNT_CHOICES),
   choiceSeconds: z.int().min(CHOICE_SECONDS_MIN).max(CHOICE_SECONDS_MAX),
   copy: z.enum(COPY_LANGUAGES),
+  freePlayPoints: z.literal(FREE_PLAY_POINTS_CHOICES),
 });
 
 export const createRoomBodySchema = z.object({

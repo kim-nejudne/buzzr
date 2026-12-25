@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FREE_PLAY_SETTINGS } from '../shared/constants.js';
 import type { Buzz, Phase, Room } from '../shared/types.js';
 import {
   T0,
@@ -10,6 +11,7 @@ import {
   withPlayers,
 } from './test/rooms.js';
 import { reduce, type Action } from './reducer.js';
+import { createRoom } from './room.js';
 import { toView } from './views.js';
 
 const buzz = (playerId: string, at: number): Buzz => ({
@@ -1125,5 +1127,43 @@ describe('toView: category board', () => {
         }
       }
     }
+  });
+});
+
+describe('Free play in the views (F185)', () => {
+  const freePlay = (phase: Phase) =>
+    midGame(phase, {
+      ...createRoom({
+        code: 'ABCD',
+        hostTokenHash: 'host-token-hash-secret',
+        set: null,
+        settings: FREE_PLAY_SETTINGS,
+        now: T0,
+      }),
+      phase,
+      questionIndex: 4,
+    });
+
+  it.each(['LOBBY', 'QUESTION', 'OPEN', 'BUZZED', 'REVEAL', 'FINAL'] as const)(
+    'every role sees freePlay and the round, with no question, in %s',
+    (phase) => {
+      const room = freePlay(phase);
+      const screen = toView(room, 'screen');
+      const host = toView(room, 'host');
+      const player = toView(room, 'player', 'p1');
+      for (const view of [screen, host, player]) {
+        expect(view).toMatchObject({ freePlay: true, questionIndex: 4, questionCount: 0 });
+      }
+      expect([screen.title, host.title]).toEqual(['Free play', 'Free play']);
+      expect([screen.question, host.question, host.nextQuestion]).toEqual([null, null, null]);
+      expect(player).not.toHaveProperty('answer');
+    },
+  );
+
+  it('a question-set room says it is not Free play, to every role', () => {
+    const room = midGame('OPEN');
+    expect(toView(room, 'screen').freePlay).toBe(false);
+    expect(toView(room, 'host').freePlay).toBe(false);
+    expect(toView(room, 'player', 'p1').freePlay).toBe(false);
   });
 });

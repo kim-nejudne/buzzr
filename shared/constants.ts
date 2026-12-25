@@ -6,6 +6,7 @@ import type {
   BuzzSeconds,
   Difficulty,
   FalseStartMs,
+  FreePlayPoints,
   QuestionMode,
   CopyLanguage,
   RoomSettings,
@@ -160,6 +161,11 @@ export const FALSE_START_MS_CHOICES = [0, 500, 1000] as const satisfies readonly
 /** The team counts the host can pick, in stepper order. 0 is off. */
 export const TEAM_COUNT_CHOICES = [0, 2, 3, 4] as const satisfies readonly TeamCount[];
 
+/** What a Free play round can be worth, in stepper order (F185). */
+export const FREE_PLAY_POINTS_CHOICES = [
+  1, 5, 10, 100,
+] as const satisfies readonly FreePlayPoints[];
+
 /** How long a choice question takes answers, in seconds (F85). */
 export const CHOICE_SECONDS_MIN = 5;
 export const CHOICE_SECONDS_MAX = 30;
@@ -176,7 +182,11 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   teams: 0,
   choiceSeconds: CHOICE_SECONDS_DEFAULT,
   copy: 'en',
+  freePlayPoints: 1,
 };
+
+/** What a Free play room starts with: no automatic scoreboard, as a game may keep no score (F185). */
+export const FREE_PLAY_SETTINGS: RoomSettings = { ...DEFAULT_SETTINGS, scoreboardEvery: 0 };
 
 /** The phone and Screen languages, in the Settings tab's order (F91). */
 export const COPY_LANGUAGES = ['en', 'taglish'] as const satisfies readonly CopyLanguage[];

@@ -110,6 +110,7 @@ function lobbyView(players: RankedPlayer[] = [], overrides: Partial<ScreenView> 
   return {
     role: 'screen',
     code: 'WXYZ',
+    freePlay: false,
     title: 'Sample quiz',
     phase: 'LOBBY',
     questionIndex: -1,
