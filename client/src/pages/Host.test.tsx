@@ -7,6 +7,7 @@ import { resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
   DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
   GAME_ENDED_ERROR,
   PLAYER_PALETTE,
   ROOM_NOT_FOUND_ERROR,
@@ -2092,5 +2093,161 @@ describe('Host remote: tablet and desktop (F99)', () => {
       expect(settings.parentElement!.className).toContain('@container/settings');
       expect(settings.className).toContain('@xl/settings:grid-cols-2');
     });
+  });
+});
+
+describe('Host remote: Free play (F187)', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'matchMedia');
+  });
+
+  const freePlay = (overrides: Partial<HostView> = {}) =>
+    hostView({
+      freePlay: true,
+      title: 'Free play',
+      questionCount: 0,
+      nextQuestion: null,
+      settings: FREE_PLAY_SETTINGS,
+      players: [player(1), player(2, { connected: false })],
+      ...overrides,
+    });
+  const round = (phase: HostView['phase'], overrides: Partial<HostView> = {}) =>
+    freePlay({ phase, questionIndex: 2, ...overrides });
+  const buzzed = (overrides: Partial<HostView> = {}) =>
+    round('BUZZED', { winnerId: 'p1', canJudge: true, ...overrides });
+
+  function remote(view: HostView, path = `/host/WXYZ#t=${TOKEN}`) {
+    const { socket } = renderHost(path);
+    act(() => socket.emitted[0]!.ack({ ok: true }));
+    socket.fire('state', view);
+    return socket;
+  }
+  const card = () => screen.getByRole('region', { name: 'Round' });
+  const barButtons = () =>
+    within(bar())
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  describe('lobby', () => {
+    it("shows the join QR and code, the players and the Screen's address", () => {
+      remote(freePlay());
+      const join = screen.getByRole('region', { name: 'Join' });
+      expect(within(join).getByTestId('qr').getAttribute('data-value')).toBe(
+        `${window.location.origin}/play/WXYZ`,
+      );
+      expect(within(join).getByText('WXYZ')).toBeTruthy();
+      expect(join.textContent).toContain(`For a TV, open ${window.location.host}/screen/WXYZ`);
+      const joined = screen.getByRole('region', { name: 'Joined players' });
+      expect(
+        within(joined)
+          .getAllByRole('listitem')
+          .map((li) => li.textContent),
+      ).toEqual(['Player 1', 'Player 2offline']);
+      expect(barButtons()).toEqual(['Start game']);
+    });
+
+    it('says so while no one has joined', () => {
+      remote(freePlay({ players: [] }));
+      expect(screen.getByRole('region', { name: 'Joined players' }).textContent).toContain(
+        'No one has joined yet.',
+      );
+    });
+
+    it('at lg leaves the players to their own column', () => {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => ({
+          matches: query === '(min-width: 64rem)',
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      });
+      remote(freePlay());
+      expect(screen.getByRole('region', { name: 'Join' })).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Joined players' })).toBeNull();
+      expect(screen.getByRole('region', { name: 'Players (2)' })).toBeTruthy();
+    });
+
+    it("a question set's read-aloud lobby has no Screen address", () => {
+      remote(hostView(), `/host/WXYZ?read=1#t=${TOKEN}`);
+      expect(screen.getByRole('region', { name: 'Join' }).textContent).not.toContain('For a TV');
+    });
+  });
+
+  it.each([
+    ['LOBBY', 'Start game', 'host:start'],
+    ['QUESTION', 'Open buzzers', 'host:open'],
+    ['OPEN', 'Clear', 'host:reveal'],
+    ['COLLECTING', 'Clear', 'host:reveal'],
+    ['REVEAL', 'Open buzzers', 'host:open'],
+  ] as const)('in %s the one primary action is %s, which sends %s', (phase, label, event) => {
+    const socket = remote(phase === 'LOBBY' ? freePlay() : round(phase));
+    expect(barButtons()).toEqual([label]);
+    fireEvent.click(within(bar()).getByRole('button'));
+    expect(socket.emitted.at(-1)).toMatchObject({ event, payload: {} });
+  });
+
+  it.each([
+    ['Correct', 'host:judge', { result: 'correct' }],
+    ['Wrong', 'host:judge', { result: 'wrong' }],
+    ['Clear', 'host:reveal', {}],
+  ])('after a buzz the panel is Correct, Wrong and Clear; %s sends %s', (label, event, payload) => {
+    const socket = remote(buzzed());
+    expect(barButtons()).toEqual(['Correct', 'Wrong', 'Clear']);
+    fireEvent.click(within(bar()).getByRole('button', { name: label }));
+    expect(socket.emitted.at(-1)).toMatchObject({ event, payload });
+  });
+
+  it.each([
+    ['QUESTION', {}, 'Buzzers are locked.'],
+    ['OPEN', {}, 'Buzzers are open.'],
+    ['BUZZED', { winnerId: 'p1', canJudge: true }, 'Buzzers are locked.'],
+    ['REVEAL', { scorerId: 'p1' }, 'Round over. Player 1 scored.'],
+    ['REVEAL', {}, 'Round over. Nobody scored.'],
+  ] as const)('in %s with %j the card reads Round 3 and "%s"', (phase, overrides, status) => {
+    remote(round(phase, overrides));
+    expect(within(card()).getByRole('heading').textContent).toBe('Round 3');
+    expect(within(card()).getByText(status)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Question' })).toBeNull();
+  });
+
+  it('the card shows what a round is worth', () => {
+    const socket = remote(round('QUESTION'));
+    expect(card().textContent).toContain('1 pt');
+    expect(card().textContent).not.toContain('1 pts');
+    const settings = { ...FREE_PLAY_SETTINGS, freePlayPoints: 10 } as const;
+    socket.fire('state', round('QUESTION', { settings }));
+    expect(card().textContent).toContain('10 pts');
+  });
+
+  it.each<HostView['phase']>(['LOBBY', 'QUESTION', 'OPEN', 'BUZZED', 'REVEAL', 'FINAL'])(
+    'in %s nothing offers Half, Previous, Skip question or Read aloud',
+    (phase) => {
+      const view = { LOBBY: freePlay(), BUZZED: buzzed() }[phase as string] ?? round(phase);
+      remote(view);
+      for (const name of [/half/i, /previous/i, /skip/i, /read aloud/i]) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+      expect(screen.getByRole('main').textContent).not.toMatch(/question|read aloud/i);
+    },
+  );
+
+  it('Undo, Show scoreboard and End game stay', () => {
+    const socket = remote(round('REVEAL', { canUndo: true }));
+    expect(screen.getByRole('button', { name: 'Show scoreboard' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End game' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo last judgement' }));
+    expect(socket.emitted.at(-1)).toMatchObject({ event: 'host:undo', payload: {} });
+  });
+
+  it('a read-aloud choice kept for this tab does not reach a Free play room', () => {
+    sessionStorage.setItem('buzzr:readAloud:WXYZ', '1');
+    const socket = remote(round('QUESTION'));
+    expect(within(card()).getByRole('heading').textContent).toBe('Round 3');
+    // The next game brings a set, and the choice with it.
+    socket.fire('state', hostView());
+    expect(screen.getByRole('button', { name: 'Read aloud' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
   });
 });

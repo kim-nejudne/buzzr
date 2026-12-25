@@ -20,7 +20,8 @@ const small = `${BUTTON_SMALL} tabular-nums`;
  * The remote's Players tab (UI spec, Host remote): each player's score and connection, buttons
  * that adjust the score by the current question's value, a Custom amount, and Kick in a `⋯` menu.
  * Without a current question (the lobby, or a game ended from it) there is no value to adjust by,
- * so those buttons are hidden; Custom stays.
+ * so those buttons are hidden; Custom stays. In Free play they step by the points per round, in
+ * every phase (F187).
  *
  * While the remote's own socket is not connected, the last snapshot's statuses may be stale, so
  * every row says "status unknown", dimmed, until it reconnects (F41).
@@ -153,7 +154,7 @@ function PlayerRow({
   teams,
 }: RowProps & { player: HostPlayer; team?: TeamView | null; teams?: TeamView[] }) {
   const { busy, run } = command;
-  const step = view.question?.points ?? 0;
+  const step = view.freePlay ? view.settings.freePlayPoints : (view.question?.points ?? 0);
   // Greyed while offline or unknown; the buttons below stay full strength, since they still work.
   const dim = player.connected && !unknown ? '' : 'opacity-40';
   const moves: MenuItem[] = (teams ?? [])

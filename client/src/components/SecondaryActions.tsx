@@ -31,6 +31,8 @@ const END = `flex min-h-[54px] w-full items-center justify-center gap-2 rounded-
  *
  * The tiles show a short label (Skip, Undo, Previous, Scoreboard) and keep the full one as their
  * accessible name. End game is apart, in a red row of its own below them (HST-03, FND-07).
+ *
+ * Free play has no question to skip or go back to: its Clear is the primary action (F187).
  */
 export function SecondaryActions({ view, command }: SecondaryActionsProps) {
   const { busy, run } = command;
@@ -39,7 +41,7 @@ export function SecondaryActions({ view, command }: SecondaryActionsProps) {
   return (
     <section aria-label="More actions" className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        {UNREVEALED.includes(view.phase) && (
+        {!view.freePlay && UNREVEALED.includes(view.phase) && (
           // SPEC-QUESTION: Skip question is `host:reveal`; see DECISIONS (F22).
           <button
             type="button"
@@ -63,7 +65,7 @@ export function SecondaryActions({ view, command }: SecondaryActionsProps) {
           </button>
         )}
         {/* On the board there is nothing to go back to; from any tile, Previous returns to it (F89). */}
-        {playing && view.phase !== 'BOARD' && (
+        {!view.freePlay && playing && view.phase !== 'BOARD' && (
           <button
             type="button"
             onClick={() => run('host:prev', {})}

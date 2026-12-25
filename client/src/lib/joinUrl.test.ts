@@ -5,12 +5,17 @@ import {
   joinPageOrigin,
   joinUrl,
   pairUrl,
+  screenUrl,
   urlParts,
 } from './joinUrl.js';
 
 describe('join URL', () => {
   it('points at the player page for the room', () => {
     expect(joinUrl('https://buzzr.example', 'ABCD')).toBe('https://buzzr.example/play/ABCD');
+  });
+
+  it('points at the Screen for the room (F187)', () => {
+    expect(screenUrl('https://buzzr.example', 'ABCD')).toBe('https://buzzr.example/screen/ABCD');
   });
 
   it('pairing link points at the host page with the token in the hash', () => {

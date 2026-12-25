@@ -38,7 +38,7 @@ import { useRoomStore } from '../lib/roomStore.js';
 import { ordinal } from '../lib/results.js';
 import { cardFromRoom } from '../lib/resultsCard.js';
 import { createSocket, type GameSocket } from '../lib/socket.js';
-import { BUTTON_OUTLINE, BUTTON_PRIMARY, BUTTON_SMALL, LABEL, LINK } from '../lib/ui.js';
+import { BUTTON_OUTLINE, BUTTON_PRIMARY, BUTTON_SMALL, LABEL, LINK, PILL } from '../lib/ui.js';
 import {
   useHostCommand,
   useSendHost,
@@ -178,7 +178,9 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
   const [pickingNewGame, setPickingNewGame] = useState(false);
   const closeNewGame = useCallback(() => setPickingNewGame(false), []);
   // Read aloud: the layout for a game with no Screen (F69), kept for this tab.
-  const [readAloud, setReadAloud] = useState(() => loadReadAloud(view.code));
+  const [readAloudOn, setReadAloud] = useState(() => loadReadAloud(view.code));
+  // Free play has nothing to read out (F187); the choice comes back with a question set.
+  const readAloud = readAloudOn && !view.freePlay;
   const [hintSeen, setHintSeen] = useState(loadReadAloudHintSeen);
   const toggleReadAloud = () => {
     saveReadAloud(view.code, !readAloud);
@@ -198,6 +200,16 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
     <>
       {view.phase === 'FINAL' ? (
         <GameOverCard view={view} />
+      ) : view.freePlay ? (
+        view.phase === 'LOBBY' ? (
+          <>
+            <ReadAloudJoin code={view.code} screenAddress />
+            {/* At `lg` the Players column is already beside it. */}
+            {!desktop && <LobbyPlayers players={view.players} />}
+          </>
+        ) : (
+          <RoundCard view={view} />
+        )
       ) : !readAloud ? (
         <QuestionCard view={view} />
       ) : view.phase === 'LOBBY' ? (
@@ -283,27 +295,31 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {view.question && view.phase !== 'FINAL' && <QuestionPill view={view} />}
-          <button
-            type="button"
-            aria-pressed={readAloud}
-            aria-describedby="read-aloud-hint"
-            onClick={toggleReadAloud}
-            // The secondary at Size s; on, it is the chosen blue (design.md Controls, Chosen).
-            className={`${BUTTON_SMALL} min-h-11 px-3 whitespace-nowrap max-[359px]:text-base`}
-          >
-            Read aloud
-          </button>
+          {!view.freePlay && (
+            <button
+              type="button"
+              aria-pressed={readAloud}
+              aria-describedby="read-aloud-hint"
+              onClick={toggleReadAloud}
+              // The secondary at Size s; on, it is the chosen blue (design.md Controls, Chosen).
+              className={`${BUTTON_SMALL} min-h-11 px-3 whitespace-nowrap max-[359px]:text-base`}
+            >
+              Read aloud
+            </button>
+          )}
         </div>
       </header>
       {/* Shown until the host first tries the toggle, then kept for screen readers only (HST-08). */}
-      <p
-        id="read-aloud-hint"
-        className={
-          hintSeen ? 'sr-only' : 'pb-2 text-right font-sans text-sm font-semibold text-muted'
-        }
-      >
-        Read aloud: big question text, answer covered.
-      </p>
+      {!view.freePlay && (
+        <p
+          id="read-aloud-hint"
+          className={
+            hintSeen ? 'sr-only' : 'pb-2 text-right font-sans text-sm font-semibold text-muted'
+          }
+        >
+          Read aloud: big question text, answer covered.
+        </p>
+      )}
       {desktop ? (
         // Two columns that each scroll on their own, so the page never does: the host can judge,
         // adjust a score and change a setting with everything in view (HST-09).
@@ -550,6 +566,62 @@ function QuestionCard({ view }: { view: HostView }) {
       </div>
     </section>
   );
+}
+
+/** Free play's lobby on a phone: who has joined, under the QR they scan (F187). */
+function LobbyPlayers({ players }: { players: HostView['players'] }) {
+  return (
+    <section aria-label="Joined players" className="flex flex-col gap-2">
+      <h2 className={LABEL}>Players ({players.length})</h2>
+      {players.length === 0 ? (
+        <p className="text-muted">No one has joined yet.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {players.map((player) => (
+            <li
+              key={player.id}
+              className={`${PILL} flex min-w-0 items-center gap-2 px-3 py-1.5 font-semibold ${player.connected ? '' : 'opacity-40'}`}
+            >
+              <ColourDot color={player.color} className="size-3 ring-2 ring-ink" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{player.name}</span>
+              {!player.connected && <span className="sr-only">offline</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Free play, in place of the question card: the round, what it is worth and where it stands (F187). */
+function RoundCard({ view }: { view: HostView }) {
+  const points = view.settings.freePlayPoints;
+  return (
+    // The well on a rule edge, as the question card.
+    <section
+      aria-label="Round"
+      className="flex flex-col gap-2 rounded-card border-2 border-edge bg-surface p-3"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        {/* The word in Antonio, the figure in DotGothic at 40px and up (design.md Rules). */}
+        <h2 className="text-[44px] leading-none text-ink uppercase">
+          Round{' '}
+          <span className="font-outlier text-[48px] text-accent">{view.questionIndex + 1}</span>
+        </h2>
+        <span className="shrink-0 font-bold whitespace-nowrap text-accent">
+          {points} {points === 1 ? 'pt' : 'pts'}
+        </span>
+      </div>
+      <p className="text-lg font-semibold text-muted">{roundStatus(view)}</p>
+    </section>
+  );
+}
+
+function roundStatus({ phase, players, scorerId }: HostView): string {
+  if (phase === 'OPEN' || phase === 'COLLECTING') return 'Buzzers are open.';
+  if (phase !== 'REVEAL') return 'Buzzers are locked.';
+  const scorer = players.find((p) => p.id === scorerId);
+  return `Round over. ${scorer ? scorer.name : 'Nobody'} scored.`;
 }
 
 /**

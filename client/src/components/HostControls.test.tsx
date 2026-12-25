@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AVATARS,
   DEFAULT_SETTINGS,
+  FREE_PLAY_SETTINGS,
   PLAYER_PALETTE,
   SCOREBOARD_EVERY_MAX,
   SCORE_DELTA_MAX,
@@ -1095,5 +1096,92 @@ describe('HostPlayers: teams', () => {
       'Move to Blue',
       'Kick',
     ]);
+  });
+});
+
+describe('Free play (F187)', () => {
+  /** Round 3 of a Free play room worth `freePlayPoints` a round. */
+  const round = (overrides: Partial<HostView> = {}, freePlayPoints: 1 | 5 | 10 | 100 = 5) =>
+    hostView({
+      freePlay: true,
+      title: 'Free play',
+      questionIndex: 2,
+      questionCount: 0,
+      question: null,
+      settings: { ...FREE_PLAY_SETTINGS, freePlayPoints },
+      ...overrides,
+    });
+
+  it.each<[Phase, string[]]>([
+    ['LOBBY', ['Show scoreboard', 'End game']],
+    ['QUESTION', ['Undo last judgement', 'Show scoreboard', 'End game']],
+    ['OPEN', ['Undo last judgement', 'Show scoreboard', 'End game']],
+    ['BUZZED', ['Undo last judgement', 'Show scoreboard', 'End game']],
+    ['REVEAL', ['Undo last judgement', 'Show scoreboard', 'End game']],
+    ['FINAL', ['Show scoreboard']],
+  ])('in %s the secondary actions are %j: no Skip, no Previous', (phase, expected) => {
+    setup(SecondaryActions, round({ phase }));
+    const labels = within(screen.getByRole('region', { name: 'More actions' }))
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(labels).toEqual(expected);
+  });
+
+  it.each<Phase>(['LOBBY', 'REVEAL', 'FINAL'])(
+    'in %s the Players buttons step by the points per round',
+    (phase) => {
+      const { sent, rerender } = setup(HostPlayers, round({ phase }, 10));
+      fireEvent.click(button('Add 10 to Player 1'));
+      rerender(round({ phase }, 100));
+      fireEvent.click(button('Subtract 100 from Player 2'));
+      expect(sent).toMatchObject([
+        { event: 'host:adjustScore', payload: { playerId: 'p1', delta: 10 } },
+        { event: 'host:adjustScore', payload: { playerId: 'p2', delta: -100 } },
+      ]);
+    },
+  );
+
+  it('Points per round steps through 1, 5, 10 and 100, and sends only its own key', () => {
+    const { sent, rerender } = setup(HostSettings, round({}, 1));
+    const value = () => screen.getByRole('status', { name: 'Points per round' }).textContent;
+    expect(value()).toBe('1');
+    expect(isDisabled('Fewer points per round')).toBe(true);
+    for (const [from, to] of [
+      [1, 5],
+      [5, 10],
+      [10, 100],
+    ] as const) {
+      rerender(round({}, from));
+      fireEvent.click(button('More points per round'));
+      expect(sent.at(-1)).toMatchObject({
+        event: 'host:settings',
+        payload: { freePlayPoints: to },
+      });
+    }
+    rerender(round({}, 100));
+    expect(value()).toBe('100');
+    expect(isDisabled('More points per round')).toBe(true);
+    fireEvent.click(button('Fewer points per round'));
+    expect(sent.at(-1)).toMatchObject({ payload: { freePlayPoints: 10 } });
+  });
+
+  it('keeps every other setting, and speaks of rounds, not questions', () => {
+    const names = () =>
+      [...screen.getAllByRole('switch'), ...screen.getAllByRole('status')].map(
+        (control) =>
+          control.getAttribute('aria-labelledby') ??
+          control.querySelector('span span')!.textContent,
+      );
+    setup(HostSettings, hostView());
+    const usual = names();
+    expect(screen.queryByText('Points per round')).toBeNull();
+    cleanup();
+
+    setup(HostSettings, round());
+    expect(names().filter((name) => name !== 'round-points-label')).toEqual(usual);
+    expect(names()).toContain('round-points-label');
+    const settings = screen.getByRole('region', { name: 'Settings' });
+    expect(settings.innerHTML).not.toMatch(/question|answer is revealed/i);
+    expect(button('More rounds between scoreboards')).toBeTruthy();
   });
 });

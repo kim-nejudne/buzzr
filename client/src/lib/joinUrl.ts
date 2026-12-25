@@ -17,6 +17,11 @@ export function joinUrl(origin: string, code: string): string {
   return `${origin}/play/${code}`;
 }
 
+/** The Screen's address, for a TV or laptop to open. */
+export function screenUrl(origin: string, code: string): string {
+  return `${origin}/screen/${code}`;
+}
+
 /**
  * The pairing link for a host phone. The token rides in the hash, so it is never sent to the
  * server or written to request logs (Creating and joining a room, step 3).

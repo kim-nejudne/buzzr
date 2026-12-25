@@ -489,7 +489,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F186 Create and switch Free play rooms over HTTP
 
-- [ ] F187 Host remote for Free play
+- [x] F187 Host remote for Free play
 
 - [ ] F188 Free play on the landing page
   - Spec: Proposed spec changes, Free play (Landing page)
@@ -559,6 +559,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 ## Backlog (not scheduled)
 
+- Tests (F187): `SetEditor.test.tsx` "Add N questions adds only what fits within 100 and says so" takes about 6.5 s in a full `npm test` on Kim's laptop, over Vitest's 5 s limit, so the run fails. It fails the same way on `e1d57d0`, before M36. Give the two 100-question tests a longer timeout, or make the editor's 100-row render cheaper.
 - (F184 finish review) /sets at 375 is 3900px tall (Overprint's was 3145): each row stacks name, the level line and a row of three 54px buttons. A denser phone row (level line beside the actions, or Size s buttons under 54px) would shorten the list. Composition.
 - (F184 finish review) /sets: the level line ("Easy · 15 questions") repeats the chosen pill, and the "Other" row repeats "10 questions" under its name. Overprint showed every pill's own count, so levels compared at a glance; the pills now hide counts (sr-only, F181). Kim to judge: counts on the pills, or drop the line.
 - (F184 finish review) /sets at 1440: the pills are packed right, so a one-pill row ("None") starts ~160px right of the three-pill rows' Easy. A fixed three-slot pill column would line them up. Composition.

@@ -4,6 +4,7 @@ import {
   BUZZ_SECONDS_CHOICES,
   COPY_LANGUAGES,
   FALSE_START_MS_CHOICES,
+  FREE_PLAY_POINTS_CHOICES,
   SCOREBOARD_EVERY_MAX,
   TEAM_COUNT_CHOICES,
 } from '../../../shared/constants.js';
@@ -118,7 +119,7 @@ const VALUE = 'text-center font-sans font-extrabold text-accent tabular-nums';
 /**
  * The remote's Settings tab (UI spec, Host remote), also shown in a hosting Screen's lobby. Each
  * control sends only the key it changes; the values shown are always the room's, from the latest
- * snapshot.
+ * snapshot. Free play adds Points per round, and its details speak of rounds (F187).
  */
 export function HostSettings({
   view,
@@ -128,7 +129,7 @@ export function HostSettings({
 }: HostSettingsProps) {
   const { busy, run } = command;
   const size = compact ? SIZES.compact : SIZES.regular;
-  const { settings } = view;
+  const { settings, freePlay } = view;
   const change = (patch: Partial<RoomSettings>) => run('host:settings', patch);
   const every = settings.scoreboardEvery;
 
@@ -157,9 +158,24 @@ export function HostSettings({
           );
         })}
       </Row>
+      {freePlay && (
+        <ChoiceStepper
+          id="round-points-label"
+          label="Points per round"
+          detail="What Correct gives."
+          noun="points per round"
+          less="Fewer points per round"
+          choices={FREE_PLAY_POINTS_CHOICES}
+          value={settings.freePlayPoints}
+          disabled={busy}
+          onChange={(freePlayPoints) => change({ freePlayPoints })}
+          size={size}
+          format={String}
+        />
+      )}
       <Switch
         label="Wrong-answer penalty"
-        detail="A wrong answer loses the question's points."
+        detail={`A wrong answer loses the ${freePlay ? 'round' : 'question'}'s points.`}
         checked={settings.wrongPenalty}
         disabled={busy}
         onChange={(wrongPenalty) => change({ wrongPenalty })}
@@ -167,7 +183,11 @@ export function HostSettings({
       />
       <Switch
         label="Auto-open buzzers"
-        detail="Open the buzzers as soon as a question appears."
+        detail={
+          freePlay
+            ? 'Open round 1 at the start, and the next round after each buzz.'
+            : 'Open the buzzers as soon as a question appears.'
+        }
         checked={settings.autoOpenBuzzers}
         disabled={busy}
         onChange={(autoOpenBuzzers) => change({ autoOpenBuzzers })}
@@ -187,7 +207,7 @@ export function HostSettings({
       <ChoiceStepper
         id="buzz-time-label"
         label="Buzz time"
-        detail="Seconds to buzz in before the answer is revealed."
+        detail={`Seconds to buzz in before the ${freePlay ? 'round ends' : 'answer is revealed'}.`}
         noun="buzz time"
         choices={BUZZ_SECONDS_CHOICES}
         value={settings.buzzSeconds}
@@ -210,12 +230,12 @@ export function HostSettings({
       <Row
         id="scoreboard-every-label"
         label="Scoreboard every"
-        detail="Shown on the Screen after that many questions."
+        detail={`Shown on the Screen after that many ${freePlay ? 'rounds' : 'questions'}.`}
         size={size}
       >
         <button
           type="button"
-          aria-label="Fewer questions between scoreboards"
+          aria-label={`Fewer ${freePlay ? 'rounds' : 'questions'} between scoreboards`}
           onClick={() => change({ scoreboardEvery: every - 1 })}
           disabled={busy || every <= 0}
           className={`${stepper} ${size.stepper}`}
@@ -227,7 +247,7 @@ export function HostSettings({
         </output>
         <button
           type="button"
-          aria-label="More questions between scoreboards"
+          aria-label={`More ${freePlay ? 'rounds' : 'questions'} between scoreboards`}
           onClick={() => change({ scoreboardEvery: every + 1 })}
           disabled={busy || every >= SCOREBOARD_EVERY_MAX}
           className={`${stepper} ${size.stepper}`}
@@ -238,7 +258,9 @@ export function HostSettings({
       <Switch
         label="Standings on the Screen"
         detail={
-          standingsHidden ? 'Shows when the Screen is wider' : 'The top 5 beside each question.'
+          standingsHidden
+            ? 'Shows when the Screen is wider'
+            : `The top 5 beside each ${freePlay ? 'round' : 'question'}.`
         }
         checked={settings.showStandings}
         disabled={busy}
@@ -250,7 +272,7 @@ export function HostSettings({
       <ChoiceStepper
         id="teams-label"
         label="Teams"
-        detail="A new count regroups everyone. Only in the lobby or between questions."
+        detail={`A new count regroups everyone. Only in the lobby or between ${freePlay ? 'rounds' : 'questions'}.`}
         noun="teams"
         less="Fewer teams"
         choices={TEAM_COUNT_CHOICES}

@@ -3,19 +3,30 @@ import { useState } from 'react';
 import type { HostView } from '../../../shared/types.js';
 import { imageUrl } from '../lib/api.js';
 import { questionHeading } from '../lib/boardCursor.js';
-import { displayUrl, isLoopbackHost, joinPageOrigin, joinUrl } from '../lib/joinUrl.js';
+import { displayUrl, isLoopbackHost, joinPageOrigin, joinUrl, screenUrl } from '../lib/joinUrl.js';
 import { LABEL, LINK } from '../lib/ui.js';
 import { useJoinOrigin } from '../lib/useJoinOrigin.js';
 import { usePointerFine } from '../lib/usePointerFine.js';
+import { JoinAddress } from './JoinAddress.js';
 
 // The remote's read-aloud layout (F69, UI spec Host remote): for a game run from one phone with no
 // Screen, so the phone shows the join QR itself and the host reads each question out.
 
-/** The lobby's join block: the address, its QR and the room code, for players to scan off the phone. */
-export function ReadAloudJoin({ code }: { code: string }) {
+/**
+ * The lobby's join block: the address, its QR and the room code, for players to scan off the phone.
+ * Free play's lobby uses it too, with `screenAddress` for a TV the host may add (F187).
+ */
+export function ReadAloudJoin({
+  code,
+  screenAddress = false,
+}: {
+  code: string;
+  screenAddress?: boolean;
+}) {
   // The same origin rules as the Screen's lobby (DECISIONS F42).
   const joinOrigin = useJoinOrigin();
-  const url = joinUrl(joinPageOrigin(joinOrigin ?? null, window.location), code);
+  const origin = joinPageOrigin(joinOrigin ?? null, window.location);
+  const url = joinUrl(origin, code);
   const unreachable = joinOrigin === null && isLoopbackHost(window.location.hostname);
   return (
     <section aria-label="Join" className="flex flex-col items-center gap-3 text-center">
@@ -50,6 +61,14 @@ export function ReadAloudJoin({ code }: { code: string }) {
           </span>
         ))}
       </p>
+      {screenAddress && (
+        <p className="text-muted">
+          For a TV, open{' '}
+          <strong className="text-ink">
+            <JoinAddress url={screenUrl(origin, code)} />
+          </strong>
+        </p>
+      )}
       {unreachable && (
         <p role="note" className="text-ink-2">
           Phones can’t open localhost. Open this page at this computer’s network address instead.

@@ -33,6 +33,8 @@ const JUDGE = `flex min-h-[54px] items-center justify-center gap-1 rounded-contr
  * bottom of the Game tab, and the other buzzes (`AlsoBuzzed`) in the content above (F98). While
  * the buzzers are open with a buzz time, or a choice question takes answers, the seconds left sit
  * beside it. The server decides whether it is allowed.
+ *
+ * In Free play the panel is Correct / Wrong / Clear, with no Half (F187).
  */
 export function PrimaryAction({ view, command, bigWinner = false }: PrimaryActionProps) {
   const { busy, run } = command;
@@ -83,15 +85,17 @@ export function PrimaryAction({ view, command, bigWinner = false }: PrimaryActio
             <Icon name="check" className="size-5" />
             Correct
           </button>
-          <button
-            type="button"
-            onClick={() => run('host:judge', { result: 'half' })}
-            disabled={busy}
-            className={`${JUDGE} bg-buzz-ink text-ink`}
-          >
-            <Icon name="half" className="size-5" />
-            Half
-          </button>
+          {!view.freePlay && (
+            <button
+              type="button"
+              onClick={() => run('host:judge', { result: 'half' })}
+              disabled={busy}
+              className={`${JUDGE} bg-buzz-ink text-ink`}
+            >
+              <Icon name="half" className="size-5" />
+              Half
+            </button>
+          )}
           <button
             type="button"
             onClick={() => run('host:judge', { result: 'wrong' })}
@@ -102,6 +106,18 @@ export function PrimaryAction({ view, command, bigWinner = false }: PrimaryActio
             <Icon name="x" className="size-5" />
             Wrong
           </button>
+          {view.freePlay && (
+            // Ends the round with no points either way: Free play's `host:reveal` (F185).
+            <button
+              type="button"
+              onClick={() => run('host:reveal', {})}
+              disabled={busy}
+              className={`${JUDGE} bg-buzz-ink text-ink`}
+            >
+              <Icon name="skip" className="size-5" />
+              Clear
+            </button>
+          )}
         </div>
       </section>
     );

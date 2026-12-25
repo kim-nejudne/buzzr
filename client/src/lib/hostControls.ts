@@ -5,6 +5,7 @@ import type { HostCommand, HostEvent } from './useHostCommand.js';
 /** What the host controls read. The host remote's HostView and the Screen's ScreenView both have it. */
 export type ControlsView = Pick<
   ScreenView,
+  | 'freePlay'
   | 'phase'
   | 'questionIndex'
   | 'questionCount'
@@ -37,8 +38,21 @@ const BY_PHASE: Partial<Record<Phase, { label: string; event: PrimaryEvent }>> =
   ANSWERING: { label: 'Close answers', event: 'host:reveal' },
 };
 
+/**
+ * Free play: a round has no answer to reveal, so `host:reveal` is Clear, and `host:open` between
+ * rounds starts the next one (F185, F187).
+ */
+const FREE_PLAY_BY_PHASE: typeof BY_PHASE = {
+  LOBBY: { label: 'Start game', event: 'host:start' },
+  QUESTION: { label: 'Open buzzers', event: 'host:open' },
+  OPEN: { label: 'Clear', event: 'host:reveal' },
+  COLLECTING: { label: 'Clear', event: 'host:reveal' },
+  REVEAL: { label: 'Open buzzers', event: 'host:open' },
+};
+
 /** The primary action for this phase, or null in BUZZED (Correct / Wrong) and FINAL. */
 export function primaryFor(view: ControlsView): { label: string; event: PrimaryEvent } | null {
+  if (view.freePlay) return FREE_PLAY_BY_PHASE[view.phase] ?? null;
   // A choice or typed question has no buzzers: `host:open` starts the answering instead (F85, F87).
   if (view.phase === 'QUESTION' && (view.choice || view.typed)) {
     return { label: 'Open answers', event: 'host:open' };

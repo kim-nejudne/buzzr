@@ -12,6 +12,7 @@ import {
 
 function view(phase: Phase, overrides: Partial<ControlsView> = {}): ControlsView {
   return {
+    freePlay: false,
     phase,
     questionIndex: phase === 'LOBBY' ? -1 : 2,
     questionCount: 10,
@@ -73,6 +74,26 @@ describe('primaryFor: typed questions (F87, F88)', () => {
         event: 'host:reveal',
       });
     }
+  });
+});
+
+describe('primaryFor: Free play (F187)', () => {
+  const round = (phase: Phase) =>
+    primaryFor(view(phase, { freePlay: true, questionCount: 0, canJudge: phase === 'BUZZED' }));
+
+  it.each([
+    ['LOBBY', 'Start game', 'host:start'],
+    ['QUESTION', 'Open buzzers', 'host:open'],
+    ['OPEN', 'Clear', 'host:reveal'],
+    ['COLLECTING', 'Clear', 'host:reveal'],
+    ['REVEAL', 'Open buzzers', 'host:open'],
+  ] as const)('in %s it reads "%s" and sends %s', (phase, label, event) => {
+    expect(round(phase)).toEqual({ label, event });
+  });
+
+  it('is absent in BUZZED, where the host judges or clears, and in FINAL', () => {
+    expect(round('BUZZED')).toBeNull();
+    expect(round('FINAL')).toBeNull();
   });
 });
 

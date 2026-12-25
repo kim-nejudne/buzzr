@@ -10,6 +10,27 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F187 — Host remote for Free play (2026-12-25)
+**What changed:**
+- `primaryFor` (`lib/hostControls.ts`) has a Free play table: Start game → Open buzzers → Clear while open → Open buzzers. `ControlsView` gains `freePlay`.
+- `PrimaryAction`: after a buzz, Correct / Wrong / Clear, with no Half. `SecondaryActions`: no Skip and no Previous; Undo, Scoreboard and End game stay.
+- `Host.tsx`: a `RoundCard` ("Round N", the points, one status line) in place of the question card, and no Read aloud toggle. The lobby shows the join block with the Screen's address (`ReadAloudJoin screenAddress`, `screenUrl` in `lib/joinUrl.ts`), and on a phone the joined players.
+- `HostSettings`: "Points per round" (1 / 5 / 10 / 100), and details that say "round". `HostPlayers`: +/− step by the points per round.
+- Tests in `hostControls.test.ts`, `Host.test.tsx`, `HostControls.test.tsx` and `joinUrl.test.ts`. Existing tests changed only in one fixture (`freePlay: false` in `hostControls.test.ts`).
+
+**Decisions:** the F187 rows dated 2026-12-25 in DECISIONS.md.
+
+**Checks:** lint, typecheck, format check and build pass. `npm test` does not: 3602 of 3603 pass, and `SetEditor.test.tsx` "Add N questions adds only what fits within 100 and says so" times out at 5 s. It fails the same way on a clean copy of `e1d57d0`, and passes with a longer limit, so it is not from M36 (Backlog). With all five checks in parallel, two more set-page tests failed once under the load ("stops at 100 questions", "Duplicate to My sets").
+
+**Notes for next session:**
+- F190: on a Screen with the host token, the primary button and Space already follow Free play, through the shared `primaryFor`. Half, Skip question, Previous, V, N, → and ←, the "Skip question" label for R and the `?` help are still the question set's. The settings column's extra row fits at 1280×720.
+- F191: the remote's Game over is still the ranking when every score is 0.
+- F188 can open `/host/:code` with no `?read=1`: the Free play lobby has its own QR.
+
+**Playtest:** headless Chromium over its debugging protocol, because the Chrome extension was not connected. Socket players, real mouse clicks on the remote. At 375×667 and 1440×900: Start game, Open buzzers, a buzz, Correct, Undo, Correct, round 2, Wrong, the reopen, a buzz, Clear, round 3, Clear with no buzz, Scoreboard, points to 5, +5, End game. Also auto-open with the penalty on and a reload mid-game at 375, the judging panel at 320 and Settings at 768. No console errors and no sideways scroll. Shots in `.playtest/F187/`. Not tried on a real phone.
+
+**How to try it:** `npm run dev`, make a room with the curl command under F186, then open `http://localhost:5173/host/<code>#t=<hostToken>` and join from a phone with the QR.
+
 ## F186 — Create and switch Free play rooms over HTTP (2026-12-25)
 **What changed:**
 - `POST /api/rooms` takes `{freePlay: true, settings}` as well as `{set, settings}`, and `PUT /api/rooms/:code/set` takes `{freePlay: true, keepScores}` as well as `{set, keepScores}`. Both or neither is a 400. The create limit counts both kinds of room.
