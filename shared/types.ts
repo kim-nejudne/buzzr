@@ -136,7 +136,7 @@ export type CopyLanguage = 'en' | 'taglish';
 export interface RoomSettings {
   wrongPenalty: boolean; // default false
   autoOpenBuzzers: boolean; // default false
-  scoreboardEvery: number; // default 5, 0 = never auto
+  scoreboardEvery: number; // default 0 = never auto (F194)
   answerSeconds: AnswerSeconds; // default 0 = off
   buzzSeconds: BuzzSeconds; // default 0 = off
   falseStartMs: FalseStartMs; // default 0 = off

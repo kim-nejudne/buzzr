@@ -4,23 +4,22 @@ import {
   APP_NAME,
   AVATARS,
   BUZZ_SECONDS_CHOICES,
+  CHOICES_MAX,
+  CHOICES_MIN,
   CHOICE_COLORS,
   CHOICE_LETTERS,
   CHOICE_SECONDS_DEFAULT,
   CHOICE_SECONDS_MAX,
   CHOICE_SECONDS_MIN,
-  CHOICES_MAX,
-  CHOICES_MIN,
   DEFAULT_PORT,
   DEFAULT_SETTINGS,
   FALSE_START_MS_CHOICES,
   FREE_PLAY_POINTS_CHOICES,
-  FREE_PLAY_SETTINGS,
   PLAYER_PALETTE,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
-  TEAM_COUNT_CHOICES,
   TEAMS,
+  TEAM_COUNT_CHOICES,
 } from './constants.js';
 
 describe('shared constants', () => {
@@ -51,11 +50,11 @@ describe('shared constants', () => {
     expect(ROOM_CODE_ALPHABET).toHaveLength(23);
   });
 
-  it('defaults to no penalty, manual buzzer opening, a scoreboard every 5 questions no answer or buzz timer, no false start, the standings rail on, teams off, 10 s for a choice question and English', () => {
+  it('defaults to no penalty, manual buzzer opening, no automatic scoreboard, no answer or buzz timer, no false start, the standings rail on, teams off, 10 s for a choice question and English', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       wrongPenalty: false,
       autoOpenBuzzers: false,
-      scoreboardEvery: 5,
+      scoreboardEvery: 0,
       answerSeconds: 0,
       buzzSeconds: 0,
       falseStartMs: 0,
@@ -67,9 +66,7 @@ describe('shared constants', () => {
     });
   });
 
-  it('starts Free play at 1 point a round, with no automatic scoreboard (F185)', () => {
-    expect(FREE_PLAY_SETTINGS).toEqual({ ...DEFAULT_SETTINGS, scoreboardEvery: 0 });
-    expect(FREE_PLAY_SETTINGS.freePlayPoints).toBe(1);
+  it('offers 1, 5, 10 or 100 points a round in Free play (F185)', () => {
     expect(FREE_PLAY_POINTS_CHOICES).toEqual([1, 5, 10, 100]);
   });
 

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
-import { DEFAULT_SETTINGS, FREE_PLAY_SETTINGS } from '../../../shared/constants.js';
+import { DEFAULT_SETTINGS } from '../../../shared/constants.js';
 import { SAMPLE_SET } from '../../../shared/sampleSet.js';
 import { STARTER_SETS } from '../../../shared/starterSets/index.js';
 import type { QuestionSet } from '../../../shared/types.js';
@@ -254,7 +254,7 @@ describe('Free play (F188)', () => {
     expect(url).toBe('/api/rooms');
     expect(JSON.parse(init.body as string)).toEqual({
       freePlay: true,
-      settings: FREE_PLAY_SETTINGS,
+      settings: DEFAULT_SETTINGS,
     });
   });
 

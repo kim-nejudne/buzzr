@@ -7,7 +7,6 @@ import { resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
   DEFAULT_SETTINGS,
-  FREE_PLAY_SETTINGS,
   GAME_ENDED_ERROR,
   PLAYER_PALETTE,
   ROOM_NOT_FOUND_ERROR,
@@ -2107,7 +2106,7 @@ describe('Host remote: Free play (F187)', () => {
       title: 'Free play',
       questionCount: 0,
       nextQuestion: null,
-      settings: FREE_PLAY_SETTINGS,
+      settings: DEFAULT_SETTINGS,
       players: [player(1), player(2, { connected: false })],
       ...overrides,
     });
@@ -2215,7 +2214,7 @@ describe('Host remote: Free play (F187)', () => {
     const socket = remote(round('QUESTION'));
     expect(card().textContent).toContain('1 pt');
     expect(card().textContent).not.toContain('1 pts');
-    const settings = { ...FREE_PLAY_SETTINGS, freePlayPoints: 10 } as const;
+    const settings = { ...DEFAULT_SETTINGS, freePlayPoints: 10 } as const;
     socket.fire('state', round('QUESTION', { settings }));
     expect(card().textContent).toContain('10 pts');
   });

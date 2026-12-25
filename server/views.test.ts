@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_PLAY_SETTINGS } from '../shared/constants.js';
+import { DEFAULT_SETTINGS } from '../shared/constants.js';
 import type { Buzz, Phase, Room } from '../shared/types.js';
 import {
   T0,
@@ -250,7 +250,7 @@ describe('toView: screen', () => {
       settings: {
         wrongPenalty: false,
         autoOpenBuzzers: false,
-        scoreboardEvery: 5,
+        scoreboardEvery: 0,
         answerSeconds: 0,
       },
     });
@@ -1137,7 +1137,7 @@ describe('Free play in the views (F185)', () => {
         code: 'ABCD',
         hostTokenHash: 'host-token-hash-secret',
         set: null,
-        settings: FREE_PLAY_SETTINGS,
+        settings: DEFAULT_SETTINGS,
         now: T0,
       }),
       phase,

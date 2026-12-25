@@ -209,7 +209,7 @@ describe('reduce: host:settings', () => {
     expect(room.settings).toEqual({
       wrongPenalty: true,
       autoOpenBuzzers: false,
-      scoreboardEvery: 5,
+      scoreboardEvery: 0,
       answerSeconds: 0,
       buzzSeconds: 0,
       falseStartMs: 0,
@@ -226,7 +226,7 @@ describe('reduce: host:settings', () => {
   it('sets several keys at once and leaves an empty update unchanged', () => {
     const settings = {
       autoOpenBuzzers: true,
-      scoreboardEvery: 0,
+      scoreboardEvery: 7,
       answerSeconds: 7,
       buzzSeconds: 15,
       falseStartMs: 500,

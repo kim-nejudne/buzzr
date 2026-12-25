@@ -477,13 +477,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 **Source:** Kim asked on 2026-12-26 for easier category picking on a phone, no scoreboard mid-game and a quick way to change level. Every choice was settled in an interview the same day; see the M37 rows in `docs/DECISIONS.md`, and the proposed spec text there. M37 and M38 come before the open M36 features.
 
-- [ ] F194 Automatic scoreboard off by default
-  - Spec: Proposed spec changes, Game night fixes (Settings)
-  - Done when:
-    - A new room has `scoreboardEvery` 0, so the scoreboard never opens by itself.
-    - The "Scoreboard every" setting, the Scoreboard button and the standings list beside the question work as before.
-    - A switch between Free play and a set keeps the host's value, as both modes now start at 0.
-  - Tests: reducer tests for the default and the switch.
+- [x] F194 Automatic scoreboard off by default
 
 - [ ] F195 Remove Tonight
   - Spec: Proposed spec changes, Game night fixes (Final)

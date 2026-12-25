@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AVATARS,
   DEFAULT_SETTINGS,
-  FREE_PLAY_SETTINGS,
   PLAYER_PALETTE,
   SCOREBOARD_EVERY_MAX,
   SCORE_DELTA_MAX,
@@ -463,11 +462,11 @@ describe('HostSettings', () => {
   const toggle = (name: RegExp) => screen.getByRole('switch', { name });
   const every = () => screen.getByRole('status', { name: 'Scoreboard every' });
 
-  it('shows the room’s settings: defaults off, every 5 and standings on', () => {
+  it('shows the room’s settings: defaults off, no automatic scoreboard and standings on', () => {
     setup(HostSettings, hostView());
     expect(toggle(/^Wrong-answer penalty/).getAttribute('aria-checked')).toBe('false');
     expect(toggle(/^Auto-open buzzers/).getAttribute('aria-checked')).toBe('false');
-    expect(every().textContent).toBe('5');
+    expect(every().textContent).toBe('Never');
     expect(toggle(/^Standings on the Screen/).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -563,7 +562,10 @@ describe('HostSettings', () => {
     ['More questions between scoreboards', 6],
     ['Fewer questions between scoreboards', 4],
   ])('%s sends scoreboardEvery %i', (label, value) => {
-    const { sent } = setup(HostSettings, hostView());
+    const { sent } = setup(
+      HostSettings,
+      hostView({ settings: { ...DEFAULT_SETTINGS, scoreboardEvery: 5 } }),
+    );
     fireEvent.click(button(label));
     expect(sent[0]).toMatchObject({ event: 'host:settings', payload: { scoreboardEvery: value } });
   });
@@ -740,7 +742,7 @@ describe('HostSettings', () => {
     setup(
       HostSettings,
       hostView({
-        settings: { ...DEFAULT_SETTINGS, ...values, scoreboardEvery: 0, showStandings: false },
+        settings: { ...DEFAULT_SETTINGS, ...values, scoreboardEvery: 3, showStandings: false },
       }),
     );
     expect(pressed(name)).toBe('true');
@@ -826,7 +828,7 @@ describe('HostSettings', () => {
   it('shows the new value only once the snapshot carries it', () => {
     const { rerender } = setup(HostSettings, hostView());
     fireEvent.click(button('More questions between scoreboards'));
-    expect(every().textContent).toBe('5');
+    expect(every().textContent).toBe('Never');
     rerender(hostView({ settings: { ...DEFAULT_SETTINGS, scoreboardEvery: 6 } }));
     expect(every().textContent).toBe('6');
   });
@@ -845,7 +847,7 @@ describe('HostSettings', () => {
     expect(screen.getByRole('status', { name: 'Answer time' }).textContent).toBe('5 s');
     expect(screen.getByRole('status', { name: 'False start' }).textContent).toBe('0.5 s');
     expect(button('More false start wait').className).toContain('size-7');
-    expect(every().textContent).toBe('5');
+    expect(every().textContent).toBe('Never');
     expect(button('More answer time').className).toContain('size-7');
     expect(toggle(/^Auto-open buzzers/).className).toContain('py-0.5');
     expect(preset('Competitive').className).toContain('h-7');
@@ -1108,7 +1110,7 @@ describe('Free play (F187)', () => {
       questionIndex: 2,
       questionCount: 0,
       question: null,
-      settings: { ...FREE_PLAY_SETTINGS, freePlayPoints },
+      settings: { ...DEFAULT_SETTINGS, freePlayPoints },
       ...overrides,
     });
 

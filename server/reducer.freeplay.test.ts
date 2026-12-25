@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FREE_PLAY_SETTINGS, REOPEN_DELAY_MS } from '../shared/constants.js';
+import { DEFAULT_SETTINGS, REOPEN_DELAY_MS } from '../shared/constants.js';
 import type { Room, RoomSettings } from '../shared/types.js';
 import {
   canUndo,
@@ -67,7 +67,7 @@ function lobby(settings: Partial<RoomSettings> = {}): Room {
       code: 'ABCD',
       hostTokenHash: 'hash',
       set: null,
-      settings: { ...FREE_PLAY_SETTINGS, ...settings },
+      settings: { ...DEFAULT_SETTINGS, ...settings },
       now: T0,
     }),
     ['p1', 'p2', 'p3'].map((id) => makePlayer(id)),
@@ -101,7 +101,7 @@ describe('a Free play room', () => {
       code: 'ABCD',
       hostTokenHash: 'hash',
       set,
-      settings: FREE_PLAY_SETTINGS,
+      settings: DEFAULT_SETTINGS,
       now: T0,
     });
     expect(room).toMatchObject({ freePlay: false, set });

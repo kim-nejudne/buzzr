@@ -4,8 +4,6 @@
 
 import {
   COLLECTION_WINDOW_MS,
-  DEFAULT_SETTINGS,
-  FREE_PLAY_SETTINGS,
   GAME_ENDED_ERROR,
   MAX_PLAYERS_PER_ROOM,
   NAME_TAKEN_ERROR,
@@ -1064,10 +1062,8 @@ function smallestTeam(players: readonly Player[], teams: number): number | null 
 
 /**
  * FINAL → LOBBY with another set, or Free play: the same code, players (disconnected ones too),
- * kicks and settings. Only a switch between the two modes changes a setting: the scoreboard interval
- * takes the new mode's default (DECISIONS F186). Every per-game field starts again, so undo never
- * reaches across games, and `openingCounter` keeps counting up, so no timer of the last game can
- * fire (DECISIONS F49).
+ * kicks and settings. Every per-game field starts again, so undo never reaches across games, and
+ * `openingCounter` keeps counting up, so no timer of the last game can fire (DECISIONS F49).
  */
 function hostNewGame(
   final: Room,
@@ -1092,14 +1088,12 @@ function hostNewGame(
     ? Object.fromEntries(Object.values(room.players).map((p) => [p.id, p.score]))
     : {};
   const freePlay = set === null;
-  const { scoreboardEvery } = freePlay ? FREE_PLAY_SETTINGS : DEFAULT_SETTINGS;
   return done({
     ...scored,
     ...clearedQuestion,
     session: { ...room.session, gameNumber: room.session.gameNumber + 1, carried },
     set: set ?? freePlaySet(now),
     freePlay,
-    settings: freePlay === room.freePlay ? room.settings : { ...room.settings, scoreboardEvery },
     phase: 'LOBBY',
     questionIndex: -1,
     judgements: [],

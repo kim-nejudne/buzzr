@@ -10,6 +10,17 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F194 — Automatic scoreboard off by default (2026-12-26)
+**What changed:**
+- `DEFAULT_SETTINGS.scoreboardEvery` is 0 (Never). The setting, the Scoreboard button and the standings list are as before.
+- `FREE_PLAY_SETTINGS` is gone: it had become a copy of the defaults. `host:newGame` no longer touches a setting on a switch between Free play and a set.
+
+**Decisions:** the F194 row dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**How to try it:** `npm run dev`, host a game and play past question 5. Settings → Scoreboard every reads Never.
+
 ## F188 — Free play on the landing page (2026-12-25)
 **What changed:**
 - `HostGame.tsx`: a **Free play** button beside Host a game. One tap creates the room, stores the host token and opens `/host/:code`. Both buttons wait while it is made, and an error shows under them.

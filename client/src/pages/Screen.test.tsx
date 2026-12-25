@@ -1597,7 +1597,7 @@ describe('Screen', () => {
           expect(panel.getByRole('switch', { name: new RegExp(name) })).toBeTruthy();
         }
         expect(panel.getByRole('status', { name: 'Answer time' }).textContent).toBe('Off');
-        expect(panel.getByRole('status', { name: 'Scoreboard every' }).textContent).toBe('5');
+        expect(panel.getByRole('status', { name: 'Scoreboard every' }).textContent).toBe('Never');
       });
 
       it('leave the Screen once the game starts', () => {

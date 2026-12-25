@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
-  FREE_PLAY_SETTINGS,
   ROOM_CHECK_RATE_LIMIT,
   ROOM_CHECK_RATE_LIMITED_ERROR,
   ROOM_CREATE_RATE_LIMIT,
@@ -79,7 +78,7 @@ function postRoom(
 }
 
 const validBody = { set: makeSet(), settings: DEFAULT_SETTINGS };
-const freePlayBody = { freePlay: true, settings: FREE_PLAY_SETTINGS };
+const freePlayBody = { freePlay: true, settings: DEFAULT_SETTINGS };
 
 describe('POST /api/rooms', () => {
   it('creates a LOBBY room and returns 201 with {code, hostToken}', async () => {
@@ -102,7 +101,7 @@ describe('POST /api/rooms', () => {
   it('creates a Free play room from {freePlay: true, settings} (F186)', async () => {
     const rooms = new InMemoryRoomStore();
     const base = await listen({ rooms, clock: () => T0 });
-    const settings = { ...FREE_PLAY_SETTINGS, freePlayPoints: 10 };
+    const settings = { ...DEFAULT_SETTINGS, freePlayPoints: 10 };
     const res = await postRoom(base, { ...freePlayBody, settings });
     expect(res.status).toBe(201);
     const { code, hostToken } = (await res.json()) as CreateRoomResponse;
@@ -121,8 +120,8 @@ describe('POST /api/rooms', () => {
       'Free play takes no question set',
     );
     for (const body of [
-      { settings: FREE_PLAY_SETTINGS },
-      { freePlay: false, settings: FREE_PLAY_SETTINGS },
+      { settings: DEFAULT_SETTINGS },
+      { freePlay: false, settings: DEFAULT_SETTINGS },
       { ...validBody, freePlay: false },
       { freePlay: true },
     ]) {

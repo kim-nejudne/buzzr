@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   CREATE_ROOM_BODY_MAX_BYTES,
   DEFAULT_SETTINGS,
-  FREE_PLAY_SETTINGS,
   ROOM_CODE_ALPHABET,
 } from '../shared/constants.js';
 import type {
@@ -210,7 +209,7 @@ describe('PUT /api/rooms/:code/set', () => {
       return start({ room: { ...withPlayers(room, players), kickedIds: ['gone'], phase } });
     }
 
-    it('switches a set room to Free play, and only the scoreboard interval changes', async () => {
+    it('switches a set room to Free play and keeps every setting', async () => {
       const h = await endedIn('set', 3);
       const before = h.rooms.get('ABCD')!;
       const res = await put(h, freePlay());
@@ -220,23 +219,21 @@ describe('PUT /api/rooms/:code/set', () => {
       expect(room).toMatchObject({ freePlay: true, phase: 'LOBBY', kickedIds: ['gone'] });
       expect(room.set).toMatchObject({ title: 'Free play', questions: [] });
       expect(room.hostTokenHash).toBe(before.hostTokenHash);
-      expect(room.settings).toEqual({ ...before.settings, scoreboardEvery: 0 });
-      expect(room.settings.scoreboardEvery).toBe(FREE_PLAY_SETTINGS.scoreboardEvery);
+      expect(room.settings).toEqual(before.settings);
       expect(room.players).toEqual({
         a: { ...players[0], score: 0 },
         b: { ...players[1], score: 0 },
       });
     });
 
-    it('switches a Free play room to a set, and only the scoreboard interval changes', async () => {
+    it('switches a Free play room to a set and keeps every setting', async () => {
       const h = await endedIn('freePlay', 2);
       const before = h.rooms.get('ABCD')!;
       expect((await put(h, body())).status).toBe(200);
       const room = h.rooms.get('ABCD')!;
       expect(room).toMatchObject({ freePlay: false, phase: 'LOBBY', kickedIds: ['gone'] });
       expect(room.set).toEqual(nextSet);
-      expect(room.settings).toEqual({ ...before.settings, scoreboardEvery: 5 });
-      expect(room.settings.scoreboardEvery).toBe(DEFAULT_SETTINGS.scoreboardEvery);
+      expect(room.settings).toEqual(before.settings);
       expect(Object.keys(room.players)).toEqual(['a', 'b']);
     });
 

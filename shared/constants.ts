@@ -174,7 +174,7 @@ export const CHOICE_SECONDS_DEFAULT = 10;
 export const DEFAULT_SETTINGS: RoomSettings = {
   wrongPenalty: false,
   autoOpenBuzzers: false,
-  scoreboardEvery: 5,
+  scoreboardEvery: 0,
   answerSeconds: 0,
   buzzSeconds: 0,
   falseStartMs: 0,
@@ -184,9 +184,6 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   copy: 'en',
   freePlayPoints: 1,
 };
-
-/** What a Free play room starts with: no automatic scoreboard, as a game may keep no score (F185). */
-export const FREE_PLAY_SETTINGS: RoomSettings = { ...DEFAULT_SETTINGS, scoreboardEvery: 0 };
 
 /** The phone and Screen languages, in the Settings tab's order (F91). */
 export const COPY_LANGUAGES = ['en', 'taglish'] as const satisfies readonly CopyLanguage[];

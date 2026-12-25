@@ -7,24 +7,23 @@ import {
   BOARD_COLUMNS_MIN,
   BUZZ_SECONDS_CHOICES,
   CHOICE_TEXT_MAX,
-  FALSE_START_MS_CHOICES,
-  FREE_PLAY_SETTINGS,
   DEFAULT_SETTINGS,
+  FALSE_START_MS_CHOICES,
   GENERATE_COUNT_MAX,
   GENERATE_COUNT_MIN,
   GENERATE_GUIDANCE_MAX,
   GENERATE_NOTE_MAX,
-  TEAM_COUNT_CHOICES,
   HOST_NOTES_MAX,
   ID_MAX,
   MAX_QUESTIONS_PER_SET,
   POINTS_MAX,
   POINTS_MIN,
   QUESTION_TEXT_MAX,
-  SCORE_DELTA_MAX,
   SCOREBOARD_EVERY_MAX,
+  SCORE_DELTA_MAX,
   SET_CATEGORY_MAX,
   SET_TITLE_MAX,
+  TEAM_COUNT_CHOICES,
 } from './constants.js';
 import {
   clientPayloadSchemas,
@@ -605,7 +604,7 @@ describe('createRoomBodySchema', () => {
 
 describe('a body for Free play (F186)', () => {
   const bodies = [
-    { name: 'create room', schema: createRoomBodySchema, rest: { settings: FREE_PLAY_SETTINGS } },
+    { name: 'create room', schema: createRoomBodySchema, rest: { settings: DEFAULT_SETTINGS } },
     { name: 'new game', schema: newGameBodySchema, rest: { keepScores: true } },
   ];
 
