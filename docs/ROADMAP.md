@@ -473,6 +473,86 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F184 Redesign sweep and handoff
 
+## M36 — Free play
+
+**Source:** Kim asked on 2026-12-25 for a mode with no question set: the group makes up its own game and uses only the buzzers. Every choice was settled in an interview the same day; see the M36 rows in `docs/DECISIONS.md`, and the proposed spec text at its end.
+
+**In short:** one host, who may also play. Phones first, with the TV Screen optional. After a buzz the host taps Correct, Wrong or Clear. Correct gives 1 point by default. Rounds go on until End game.
+
+**Rules for every feature:**
+- Question-set games keep their behaviour, labels and tests.
+- The server stays the only source of truth, and `reduce` stays pure.
+- New phone and Screen text goes in `client/src/lib/copy.ts` in English and Taglish. Kim reviews the Taglish.
+- New controls follow `design.md` (Marquee).
+
+- [ ] F185 Reducer: Free play rounds
+
+- [ ] F186 Create and switch Free play rooms over HTTP
+
+- [ ] F187 Host remote for Free play
+
+- [ ] F188 Free play on the landing page
+  - Spec: Proposed spec changes, Free play (Landing page)
+  - Depends: F187
+  - Done when:
+    - A **Free play** button sits with Host a game. One tap creates the room, stores the host token and opens `/host/:code`.
+    - The button is disabled while the room is being made, and a failure (offline, or the room limit) shows its message beside the button.
+    - Join a game stays on the first screen at 375×667, 1280×800 and 1440×900, and on a landscape phone.
+  - Tests: `Landing.test.tsx` covers the tap, a double tap and a failure.
+
+- [ ] F189 Player phone in Free play, with the winner's buzz sound
+  - Spec: Proposed spec changes, Free play (Player view)
+  - Depends: F185
+  - Done when:
+    - Between rounds the phone reads "Get ready…", with this player's points from the last round. Nothing says "answer" or "question".
+    - The phone of the player who won the buzz plays the buzz sound, once per win. A reconnect never replays it.
+    - Phones stay silent while any Screen is connected to the room. The gateway counts Screens as it counts host remotes.
+    - The top bar's menu has a sound button (Sound on, Quiet, Muted), kept per device.
+    - The audio library loads only in a Free play room, so other players' phones don't download it.
+    - Checked by Kim on a real iPhone and a real Android phone: the first buzz after joining is heard. An iPhone on silent may stay quiet; note what happens.
+  - Tests: `buzzerState.test.ts` for each Free play state; a sound test for winner, loser, a connected Screen, muted and reconnect.
+
+- [ ] F190 The Screen in Free play
+  - Spec: Proposed spec changes, Free play (Screen view)
+  - Depends: F186
+  - Done when:
+    - "Round N" and the buzzer status fill the space the question had. There is no title card.
+    - The buzz banner, "also buzzed" gaps, judged flashes, standings rail, scoreboard and sounds work as they do now.
+    - On a Screen that holds the host token, the control bar and the keys match the remote: Space for the primary action, C, X, R for Clear, S and U. V, N, → and ← do nothing. The `?` help lists only the keys that work.
+  - Tests: `hostControls.test.ts` for the keys; a Screen test for the round layout. `/playtest` at 1920×1080 and 1280×720.
+
+- [ ] F191 Ending and switching
+  - Spec: Proposed spec changes, Free play (New game, Final)
+  - Depends: F187, F189, F190
+  - Done when:
+    - End game shows the podium, the ranking and Share results as now, titled "Free play".
+    - If every score is 0, the Screen, remote and phones show a plain "Game over" with no podium, rank or Share results. The Screen plays no fanfare.
+    - The New game picker offers **Free play** as its own card above the sets, on the Screen and the remote. A Free play room can pick any set there. It works when the built-in sets fail to load.
+    - Keep scores works both ways and stays off by default.
+  - Tests: `NewGamePicker.test.tsx` for the card and a switch each way; final views with and without scores.
+
+- [ ] F192 Host plays too: server
+  - Spec: Proposed spec changes, Free play (Host plays too)
+  - Depends: F186
+  - Done when:
+    - `player:join` takes an optional `hostToken`. A valid one marks the player as `hosting`; a wrong one is refused. A player socket still can't send host events.
+    - In Free play with a connected `hosting` player, `host:open` and auto-open start a 3-second countdown in the locked round, and the buzzers open for everyone when it ends. A second `host:open` during it is refused. Clear cancels it.
+    - The countdown is in every view, with a server end time. Its timer carries the round, the opening counter and its own time, so a stale one does nothing.
+    - The reopen after Wrong has no countdown.
+    - A `hosting` join is refused in a question-set game, and a switch to a set removes `hosting` players, because the host sees the answers there.
+  - Tests: reducer tests for the countdown, cancel, stale timer, auto-open and the switch; socket tests for the token and the refused host events.
+
+- [ ] F193 Host plays too: remote and countdown
+  - Spec: Proposed spec changes, Free play (Host plays too)
+  - Depends: F187, F189, F190, F192
+  - Done when:
+    - The remote has an **I'm playing too** switch in Free play. Turning it on asks for a name; turning it off leaves the game, with a confirm if the host has points.
+    - While it is on, the Game tab shows the buzzer above the controls. Both fit at 375×667 with no scroll, and a thumb on BUZZ can't reach Correct, Wrong or Clear by accident.
+    - It uses a second socket with its own store, so the player view never replaces the host view. A refresh restores both.
+    - Phones and the Screen count down 3, 2, 1 before the buzzers open. It holds still under reduced motion.
+    - The README covers Free play in a short section.
+  - Tests: `Host` tests for on, off, refresh and the two views side by side. `/playtest` runs a full game with a playing host and two bots.
+
 ## Bugs
 
 - [x] B01 Room created cramped on /sets at desktop
