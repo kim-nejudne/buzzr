@@ -272,6 +272,13 @@ describe('toView: screen', () => {
     }
   });
 
+  it('gives the host and the Screen the set’s id, and a phone none (F198)', () => {
+    const room = midGame('FINAL');
+    expect(toView(room, 'host')).toMatchObject({ setId: room.set.id });
+    expect(toView(room, 'screen')).toMatchObject({ setId: room.set.id });
+    expect(toView(room, 'player', 'p1')).not.toHaveProperty('setId');
+  });
+
   it('carries the set’s category and difficulty for the title card, null when unset', () => {
     const set = { ...makeSet(), category: 'Science', difficulty: 'hard' as const };
     expect(toView(midGame('QUESTION', { set }), 'screen')).toMatchObject({

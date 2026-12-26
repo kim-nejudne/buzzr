@@ -10,6 +10,23 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F198 — Change level from Game over (2026-12-26)
+**What changed:**
+- `NextLevel` with `useNextLevel`: after a built-in category, Game over on the remote and the bar of a hosting Screen offer its Easy, Medium and Hard. The level just played is blue. A tap loads the level with the scores kept and returns the room to the lobby; the blue one asks first.
+- `HostView` and `ScreenView` carry `setId`, which tells a built-in from a My set copied from it.
+
+**Decisions:** the F198 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F198/run.mjs`: the remote at 320×568, 375×667 and 1280×800, the Screen at 1280×720, 1920×1080 and 1080×1920, with the longest category. The bar stays one row at 720p. Easy finished, Hard tapped: every device moved to the Hard lobby and the 300 points stayed. No console errors.
+
+**Notes for next session:** `npm run typecheck` checks the client first and stops there on an error, so a server error can hide behind it.
+
+**Kim checks:** finish an easy category on a real phone and tap Medium.
+
+**How to try it:** `npm run dev`, host Animals Easy, End game, then pick a level.
+
 ## F197 — Category and level on the phones (2026-12-26)
 **What changed:**
 - `SetStrip`: one slim line at the very top of the player's phone and the remote, "Animals · Easy", in every phase. A set with no category shows its title; Free play shows "Free play".

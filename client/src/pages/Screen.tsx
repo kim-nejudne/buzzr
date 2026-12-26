@@ -268,13 +268,15 @@ function ScreenStage({ view, canHost, send }: StageProps) {
         <ScreenFlash />
         {/* Last, so the bar stays above the scoreboard and the flash. Off under the picker, so no
             shortcut (Space: Start game) acts while the new set's images upload. */}
-        {canHost && !pickingNewGame && (
+        {canHost && hostToken && !pickingNewGame && (
           <ScreenHostControls
             view={view}
             command={command}
             boardCursor={cursor}
             onBoardCursor={setCursor}
             onNewGame={() => setPickingNewGame(true)}
+            hostToken={hostToken}
+            onNotice={show}
             onHeight={setBarHeight}
           />
         )}

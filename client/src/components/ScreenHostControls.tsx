@@ -36,6 +36,7 @@ import {
   SCREEN_BAR_PRIMARY,
   SCREEN_BAR_WRONG,
 } from '../lib/ui.js';
+import { NextLevel } from './NextLevel.js';
 import { OverflowMenu, type MenuItem } from './OverflowMenu.js';
 import { ShareResults } from './ShareResults.js';
 
@@ -50,6 +51,9 @@ interface ScreenHostControlsProps {
   command: HostCommand;
   /** Opens the New game picker, offered in FINAL (DECISIONS F50). */
   onNewGame: () => void;
+  /** For the levels of the category just played, offered in FINAL (F198). */
+  hostToken: string;
+  onNotice: (message: string) => void;
   /** The tile the arrow keys are on in BOARD, and how to move it (F90). */
   boardCursor: BoardCursor;
   onBoardCursor: (cursor: BoardCursor) => void;
@@ -66,6 +70,8 @@ export function ScreenHostControls({
   view,
   command,
   onNewGame,
+  hostToken,
+  onNotice,
   boardCursor,
   onBoardCursor,
   onHeight,
@@ -207,6 +213,8 @@ export function ScreenHostControls({
           view={view}
           command={command}
           onNewGame={onNewGame}
+          hostToken={hostToken}
+          onNotice={onNotice}
           boardCursor={boardCursor}
         />
       </span>
@@ -293,11 +301,15 @@ function MainButtons({
   view,
   command,
   onNewGame,
+  hostToken,
+  onNotice,
   boardCursor,
 }: {
   view: ScreenView;
   command: HostCommand;
   onNewGame: () => void;
+  hostToken: string;
+  onNotice: (message: string) => void;
   boardCursor: BoardCursor;
 }) {
   const { busy } = command;
@@ -350,9 +362,19 @@ function MainButtons({
         <BoardPick view={view} command={command} cursor={boardCursor} />
       )}
       {view.phase === 'FINAL' && (
-        <BarButton onClick={onNewGame} disabled={busy} tone={PRIMARY_TONE}>
-          New game
-        </BarButton>
+        <>
+          <BarButton onClick={onNewGame} disabled={busy} tone={PRIMARY_TONE}>
+            New game
+          </BarButton>
+          <NextLevel
+            view={view}
+            hostToken={hostToken}
+            onNotice={onNotice}
+            layout="bar"
+            buttonClassName={`${barButton} ${OUTLINE_TONE}`}
+            disabled={busy}
+          />
+        </>
       )}
     </>
   );

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { CSSProperties } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetBuiltInSets } from '../lib/builtInSets.js';
+import { loadBuiltInSets, resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
   CHOICE_COLORS,
@@ -111,6 +111,7 @@ function lobbyView(players: RankedPlayer[] = [], overrides: Partial<ScreenView> 
     role: 'screen',
     code: 'WXYZ',
     freePlay: false,
+    setId: 'set-1',
     title: 'Sample quiz',
     phase: 'LOBBY',
     questionIndex: -1,
@@ -1526,6 +1527,26 @@ describe('Screen', () => {
         const picker = screen.getByRole('dialog', { name: 'New game' });
         expect((await within(picker).findAllByRole('radio')).length).toBeGreaterThan(0);
         expect(within(picker).queryByRole('button', { name: 'Build a game' })).toBeNull();
+      });
+
+      it('beside it, the levels of the built-in category just played, on a hosting Screen only (F198)', async () => {
+        const easy = (await loadBuiltInSets()).find(
+          (set) => set.category === 'Animals' && set.difficulty === 'easy',
+        )!;
+        const animals = { setId: easy.id, category: 'Animals', difficulty: 'easy' } as const;
+        hostScreen({ ...inPhase('FINAL'), ...animals });
+        const levels = await within(bar()!).findByRole('group', { name: /^Play Animals again/ });
+        expect(
+          within(levels)
+            .getAllByRole('button')
+            .map((button) => button.textContent),
+        ).toEqual(['Easy', 'Medium', 'Hard']);
+        cleanup();
+        localStorage.clear();
+        const { socket } = renderScreen();
+        socket.fire('state', { ...inPhase('FINAL'), ...animals });
+        await act(async () => {});
+        expect(screen.queryByRole('group', { name: /^Play Animals again/ })).toBeNull();
       });
 
       it('is not offered before FINAL', () => {

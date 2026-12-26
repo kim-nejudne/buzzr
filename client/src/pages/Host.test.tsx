@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetBuiltInSets } from '../lib/builtInSets.js';
+import { loadBuiltInSets, resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
   DEFAULT_SETTINGS,
@@ -95,6 +95,7 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     role: 'host',
     code: 'WXYZ',
     freePlay: false,
+    setId: 'set-1',
     title: 'Sample quiz',
     category: null,
     difficulty: null,
@@ -612,6 +613,29 @@ describe('Host remote', () => {
         fireEvent.click(within(picker).getByRole('button', { name: 'Build a game' }));
         expect(within(picker).getByRole('button', { name: 'Start new game' })).toBeTruthy();
         expect(within(picker).getByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
+      });
+
+      it('after a built-in category offers its levels; one loads with the scores kept (F198)', async () => {
+        const library = (await loadBuiltInSets()).filter((set) => set.category === 'Animals');
+        const easy = library.find((set) => set.difficulty === 'easy')!;
+        const put = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+          Promise.resolve(Response.json({ ok: true })),
+        );
+        vi.stubGlobal('fetch', put);
+        remote({
+          ...final([player(1)]),
+          setId: easy.id,
+          category: 'Animals',
+          difficulty: 'easy',
+        });
+        fireEvent.click(await screen.findByRole('button', { name: 'Hard' }));
+        await waitFor(() => expect(put).toHaveBeenCalledOnce());
+        const [url, init] = put.mock.calls[0]!;
+        expect(url).toContain('WXYZ');
+        expect(JSON.parse(init!.body as string)).toMatchObject({
+          keepScores: true,
+          set: { category: 'Animals', difficulty: 'hard' },
+        });
       });
 
       it('names the category and level at the very top, also mid-game (F197)', () => {

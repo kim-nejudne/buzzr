@@ -150,6 +150,7 @@ function avatarOf({ avatar }: { avatar?: string }): { avatar?: string } {
 function shared(room: Room) {
   return {
     code: room.code,
+    setId: room.set.id,
     title: room.set.title,
     category: room.set.category ?? null,
     difficulty: room.set.difficulty ?? null,

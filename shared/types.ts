@@ -327,6 +327,8 @@ export interface BoardView {
 
 interface SharedRoomView {
   code: string;
+  /** The set's id: tells a built-in category from a copy of it (F198). */
+  setId: string;
   title: string;
   /** The set's category and difficulty; null when the set has none. */
   category: string | null;

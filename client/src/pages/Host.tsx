@@ -13,6 +13,7 @@ import { HostPinEntry } from '../components/HostPinEntry.js';
 import { HostPlayers } from '../components/HostPlayers.js';
 import { HostSettings } from '../components/HostSettings.js';
 import { NewGamePicker } from '../components/NewGamePicker.js';
+import { NextLevel } from '../components/NextLevel.js';
 import { PairHostPhone } from '../components/PairHostPhone.js';
 import { ChoiceTally } from '../components/ChoiceTally.js';
 import { AlsoBuzzed, PrimaryAction } from '../components/PrimaryAction.js';
@@ -201,7 +202,7 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
   const gameContent = (
     <>
       {view.phase === 'FINAL' ? (
-        <GameOverCard view={view} />
+        <GameOverCard view={view} hostToken={hostToken} onNotice={show} />
       ) : view.freePlay ? (
         view.phase === 'LOBBY' ? (
           <>
@@ -636,10 +637,19 @@ function roundStatus({ phase, players, scorerId }: HostView): string {
 /**
  * The Game tab in FINAL: "Game over" and the final ranking, with **New game** (DECISIONS F50). The view
  * lists players in join order with each one's rank, so this orders by rank; tied players share it
- * and keep join order. From game 2, a pill gives the game's number (F77). **Share
+ * and keep join order. After a built-in category its levels come first, in reach without a scroll
+ * (F198). From game 2, a pill gives the game's number (F77). **Share
  * results** shares the results card (F78). **New game** sits in the action bar below (F98).
  */
-function GameOverCard({ view }: { view: HostView }) {
+function GameOverCard({
+  view,
+  hostToken,
+  onNotice,
+}: {
+  view: HostView;
+  hostToken: string;
+  onNotice: (message: string) => void;
+}) {
   const ranked = [...view.players].sort((a, b) => a.rank - b.rank);
   return (
     <section aria-labelledby="game-over-heading" className="flex flex-col gap-3">
@@ -653,6 +663,13 @@ function GameOverCard({ view }: { view: HostView }) {
           </p>
         )}
       </div>
+      <NextLevel
+        view={view}
+        hostToken={hostToken}
+        onNotice={onNotice}
+        layout="card"
+        buttonClassName={BUTTON_SMALL}
+      />
       {ranked.length === 0 ? (
         <p className="text-muted">No players</p>
       ) : (

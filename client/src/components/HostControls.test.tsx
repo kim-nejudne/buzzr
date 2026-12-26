@@ -39,6 +39,7 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     role: 'host',
     code: 'WXYZ',
     freePlay: false,
+    setId: 'set-1',
     title: 'Quiz',
     category: null,
     difficulty: null,

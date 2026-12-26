@@ -485,15 +485,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F197 Category and level on the phones
 
-- [ ] F198 Change level from Game over
-  - Spec: Proposed spec changes, Game night fixes (Final)
-  - Depends: F197
-  - Done when:
-    - After a built-in category, Game over on the remote and the bar of a hosting Screen offer Easy, Medium and Hard, with the finished level highlighted. A level the category lacks is not offered.
-    - A level loads that set with scores kept and returns the room to the lobby. The finished level asks for a confirm first.
-    - They don't show after a My set, a built game, a set with no level or Free play, or when the built-in sets fail to load. New game works as before and still resets scores by default.
-    - Two devices starting at once: the second gets the existing "already been set up" toast.
-  - Tests: remote and Screen tests for each case. Playtest at 375×667 and 1280×720.
+- [x] F198 Change level from Game over
 
 ## M38 — Multiple choice with buzzers
 
