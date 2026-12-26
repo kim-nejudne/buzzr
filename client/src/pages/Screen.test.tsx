@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBuiltInSets, resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
+  CHOICE_COLORS,
+  CHOICE_LETTERS,
   AVATARS,
   DEFAULT_SETTINGS,
   GAME_ENDED_ERROR,
@@ -2218,6 +2220,73 @@ describe('Screen result states', () => {
       show(revealView({ winnerId: null, scorerId: null }));
       expect(screen.getByText(ANSWER)).toBeTruthy();
       expect(screen.queryByText(/✓/)).toBeNull();
+    });
+  });
+
+  describe('multiple choice (F200)', () => {
+    const TEXTS = ['Sydney', 'Canberra', 'Melbourne', 'Perth'];
+    const choices = { texts: TEXTS };
+    const tiles = () =>
+      within(screen.getByRole('region', { name: 'Choices' })).getAllByRole('listitem');
+
+    it('shows lettered tiles in their colours between the question and the buzzer status', () => {
+      const socket = show(questionView({ choices }));
+      expect(tiles().map((li) => li.textContent)).toEqual([
+        'ASydney',
+        'BCanberra',
+        'CMelbourne',
+        'DPerth',
+      ]);
+      const probe = document.createElement('span');
+      CHOICE_COLORS.forEach((color, index) => {
+        probe.style.backgroundColor = color;
+        const letter = within(tiles()[index]!).getByText(CHOICE_LETTERS[index]!);
+        expect(letter.style.backgroundColor).toBe(probe.style.backgroundColor);
+      });
+      const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+      const question = screen.getByRole('heading', { level: 1 });
+      expect(question.compareDocumentPosition(tiles()[0]!) & follows).toBe(follows);
+      const status = screen.getByText('Buzzers locked');
+      expect(tiles()[3]!.compareDocumentPosition(status) & follows).toBe(follows);
+      socket.fire('state', questionView({ phase: 'OPEN', openingCounter: 1, choices }));
+      expect(screen.getByText('Buzzers OPEN')).toBeTruthy();
+      expect(document.querySelector('[data-correct]')).toBeNull();
+    });
+
+    it('keeps the tiles, none marked, under the banner of who buzzed first', () => {
+      show(questionView({ phase: 'BUZZED', openingCounter: 1, winnerId: 'p2', choices }));
+      expect(screen.getByRole('region', { name: 'Buzz result' }).textContent).toContain('Ben');
+      expect(tiles()).toHaveLength(4);
+      expect(document.querySelector('[data-correct]')).toBeNull();
+      expect(screen.queryByText(/correct/i)).toBeNull();
+    });
+
+    it('at the reveal marks the correct tile, dims the rest and names the scorer, with no answer card', () => {
+      show(revealView({ choices: { ...choices, correct: 1 } }));
+      const [a, b] = tiles();
+      expect(b!.textContent).toBe('BCanberra, correct');
+      expect(b!.className).toContain('bg-accent-2 text-accent-2-ink');
+      expect(a!.dataset.correct).toBeUndefined();
+      expect(a!.className).toContain('opacity-35');
+      expect(document.querySelector('[data-answer-card]')).toBeNull();
+      expect(document.querySelector('[data-scorer]')!.textContent).toBe('Ben ✓');
+    });
+
+    it('a reveal nobody scored is the tiles alone', () => {
+      show(revealView({ winnerId: null, scorerId: null, choices: { ...choices, correct: 1 } }));
+      expect(tiles()[1]!.dataset.correct).toBe('true');
+      expect(screen.queryByRole('region', { name: 'Answer' })).toBeNull();
+    });
+
+    it('takes 2 or 3 choices, and smaller type for long ones', () => {
+      const size = () => tiles()[0]!.parentElement!.className;
+      const socket = show(questionView({ choices: { texts: ['False', 'True'] } }));
+      expect(tiles()).toHaveLength(2);
+      const short = size();
+      socket.fire('state', questionView({ choices: { texts: ['a', 'b'.repeat(60)] } }));
+      const medium = size();
+      socket.fire('state', questionView({ choices: { texts: ['a', 'b'.repeat(200)] } }));
+      expect(new Set([short, medium, size()]).size).toBe(3);
     });
   });
 

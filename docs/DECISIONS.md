@@ -951,3 +951,6 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F199 | A question stores `wrongChoices` beside `answer`, not a list with an index of the correct one | The right choice can then never differ from the answer the host reads, and a question without choices needs no change |
 | 2026-12-26 | F199 | The order comes from a hash of the room code, game number and question, over choices sorted by text | It holds through Previous and a reconnect with nothing stored, and says nothing about which choice is right |
 | 2026-12-26 | F199 | A wrong choice that repeats the answer or another one is dropped when a set is read, not refused | The game still plays with the choices left; the editor is the place to flag it (F201) |
+| 2026-12-26 | F200 | On the remote the answer, with its letter, comes before the list of choices | On a small phone the judging card covers the foot of the page, and the letter is what the host needs when a player says "B" |
+| 2026-12-26 | F200 | At the reveal the marked tile replaces the answer card | The answer would be on the Screen twice, and the question needs the room |
+| 2026-12-26 | F200 | The Screen's tile type steps down by the longest choice: up to 32, 80 or more characters | An answer may run to 200 characters, and four long tiles must leave room for the question at 720p |

@@ -495,15 +495,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F199 Multiple choice: the switch and the server
 
-- [ ] F200 Multiple choice: Screen, remote and phone
-  - Spec: Proposed spec changes, Multiple choice (Screen view, Host remote)
-  - Depends: F199
-  - Done when:
-    - The Screen shows the question with choices A to D and the buzzer status and winner. At REVEAL the correct one is marked.
-    - The remote lists the choices with the correct one marked; Read aloud covers the mark until REVEAL. Correct, Half and Wrong are unchanged.
-    - Settings has a Multiple choice switch on the remote and in a hosting Screen's lobby.
-    - The phone's choice buttons are gone.
-  - Tests: Screen, remote and phone tests. Playtest a full game at 1920×1080, 1280×720 and 375×667.
+- [x] F200 Multiple choice: Screen, remote and phone
 
 - [ ] F201 Multiple choice: the set editor
   - Spec: Proposed spec changes, Multiple choice (Set editor)

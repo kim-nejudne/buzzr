@@ -7,6 +7,7 @@ import { displayUrl, isLoopbackHost, joinPageOrigin, joinUrl, screenUrl } from '
 import { LABEL, LINK } from '../lib/ui.js';
 import { useJoinOrigin } from '../lib/useJoinOrigin.js';
 import { usePointerFine } from '../lib/usePointerFine.js';
+import { ChoiceLetter, ChoiceList } from './ChoiceList.js';
 import { JoinAddress } from './JoinAddress.js';
 
 // The remote's read-aloud layout (F69, UI spec Host remote): for a game run from one phone with no
@@ -107,10 +108,12 @@ export function ReadAloudQuestion({ view }: { view: HostView }) {
           className="max-h-72 self-center object-contain"
         />
       )}
+      {view.choices && <ChoiceList choices={view.choices} showCorrect={view.phase === 'REVEAL'} />}
       {/* Keyed by question, so each new question starts covered. */}
       <AnswerCover
         key={view.questionIndex}
         answer={question.answer}
+        letterIndex={view.choices?.correct}
         hostNotes={question.hostNotes}
         revealed={view.phase === 'REVEAL'}
       />
@@ -120,11 +123,13 @@ export function ReadAloudQuestion({ view }: { view: HostView }) {
 
 interface AnswerCoverProps {
   answer: string;
+  /** With choices, which letter the answer has. */
+  letterIndex?: number;
   hostNotes?: string;
   revealed: boolean;
 }
 
-function AnswerCover({ answer, hostNotes, revealed }: AnswerCoverProps) {
+function AnswerCover({ answer, letterIndex, hostNotes, revealed }: AnswerCoverProps) {
   const [shown, setShown] = useState(false);
   const pointerFine = usePointerFine();
   if (!shown && !revealed) {
@@ -145,6 +150,7 @@ function AnswerCover({ answer, hostNotes, revealed }: AnswerCoverProps) {
       <p className="flex flex-col">
         <span className={LABEL}>Answer</span>
         <span className="min-w-0 font-display text-4xl leading-tight break-words text-accent uppercase">
+          {letterIndex !== undefined && <ChoiceLetter index={letterIndex} className="mr-2" />}
           {answer}
         </span>
       </p>

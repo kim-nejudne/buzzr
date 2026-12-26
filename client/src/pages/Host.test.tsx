@@ -1184,6 +1184,69 @@ describe('Host remote', () => {
     });
   });
 
+  describe('multiple choice (F200)', () => {
+    const CHOICES = { texts: ['Sydney', 'Canberra', 'Perth', 'Melbourne'], correct: 1 };
+    const choiceQuestion = question(1, { answer: 'Canberra' });
+    function remote(overrides: Partial<HostView>, path = `/host/WXYZ#t=${TOKEN}`) {
+      const { socket } = renderHost(path);
+      act(() => socket.emitted[0]!.ack({ ok: true }));
+      const view = (more: Partial<HostView> = {}) =>
+        hostView({
+          phase: 'QUESTION',
+          questionIndex: 0,
+          question: choiceQuestion,
+          choices: CHOICES,
+          ...overrides,
+          ...more,
+        });
+      socket.fire('state', view());
+      return { fire: (more: Partial<HostView>) => socket.fire('state', view(more)) };
+    }
+    const rows = () =>
+      within(screen.getByRole('region', { name: 'Choices' })).getAllByRole('listitem');
+    const marked = () => rows().map((row) => row.dataset.correct === 'true');
+
+    it('lists the choices with the correct one marked, under the answer and its letter', () => {
+      remote({});
+      expect(rows().map((row) => row.textContent)).toEqual([
+        'ASydney',
+        'BCanberra, correct',
+        'CPerth',
+        'DMelbourne',
+      ]);
+      expect(marked()).toEqual([false, true, false, false]);
+      const answer = screen.getByLabelText('Answer');
+      expect(answer.querySelector('[data-choice-letter]')!.textContent).toBe('B');
+      expect(answer.compareDocumentPosition(rows()[0]!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('judges with Correct, Half and Wrong as always', () => {
+      remote({ phase: 'BUZZED', winnerId: 'p1', canJudge: true, players: [player(1)] });
+      for (const name of [/Correct/, /Half/, /Wrong/]) {
+        expect(screen.getByRole('button', { name })).toBeTruthy();
+      }
+    });
+
+    it('Read aloud lists them without the mark until REVEAL; lifting the cover gives the letter', () => {
+      const { fire } = remote({}, `/host/WXYZ?read=1#t=${TOKEN}`);
+      expect(rows()).toHaveLength(4);
+      expect(marked()).toEqual([false, false, false, false]);
+      expect(screen.queryByText(/correct/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Tap to show answer' }));
+      const answer = screen.getByLabelText('Answer');
+      expect(answer.querySelector('[data-choice-letter]')!.textContent).toBe('B');
+      expect(marked()).toEqual([false, false, false, false]);
+      fire({ phase: 'REVEAL' });
+      expect(marked()).toEqual([false, true, false, false]);
+    });
+
+    it('a question without choices has no list and no letter', () => {
+      remote({ choices: null });
+      expect(screen.queryByRole('region', { name: 'Choices' })).toBeNull();
+      expect(document.querySelector('[data-choice-letter]')).toBeNull();
+    });
+  });
+
   describe('typed questions (F88)', () => {
     function remote(view: HostView, path = `/host/WXYZ#t=${TOKEN}`) {
       const { socket } = renderHost(path);

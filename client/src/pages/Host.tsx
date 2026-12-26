@@ -6,6 +6,7 @@ import {
   ROOM_NOT_FOUND_ERROR,
 } from '../../../shared/constants.js';
 import type { HostView } from '../../../shared/types.js';
+import { ChoiceLetter, ChoiceList } from '../components/ChoiceList.js';
 import { ColourDot } from '../components/ColourDot.js';
 import { HostBoard } from '../components/HostBoard.js';
 import { ConnectionDot } from '../components/ConnectionDot.js';
@@ -561,11 +562,14 @@ function QuestionCard({ view }: { view: HostView }) {
         <p className="flex flex-col">
           <span className={LABEL}>Answer</span>
           <span className="min-w-0 font-display text-[28px] leading-tight break-words text-accent uppercase lg:text-4xl">
+            {view.choices && <ChoiceLetter index={view.choices.correct} className="mr-2" />}
             {question.answer}
           </span>
         </p>
         {question.hostNotes && <p className="mt-1.5 text-muted">{question.hostNotes}</p>}
       </div>
+      {/* Under the answer: the judging card covers the foot of a small phone. */}
+      {view.choices && <ChoiceList choices={view.choices} showCorrect />}
     </section>
   );
 }

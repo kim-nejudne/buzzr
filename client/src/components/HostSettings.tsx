@@ -193,6 +193,17 @@ export function HostSettings({
         onChange={(autoOpenBuzzers) => change({ autoOpenBuzzers })}
         size={size}
       />
+      {/* Free play has no questions, so no choices. */}
+      {!freePlay && (
+        <Switch
+          label="Multiple choice"
+          detail="Show the choices on the Screen from the next question. Players still buzz."
+          checked={settings.multipleChoice}
+          disabled={busy}
+          onChange={(multipleChoice) => change({ multipleChoice })}
+          size={size}
+        />
+      )}
       <ChoiceStepper
         id="answer-time-label"
         label="Answer time"

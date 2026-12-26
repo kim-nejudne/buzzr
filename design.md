@@ -183,6 +183,12 @@ Never put light type on stop red: it is 3.38:1.
   - Used: shade fill with no number.
   - Host cursor: a double blue ring.
 - **Level pill:** round. Easy, Medium or Hard, or E/M/H when narrow. A chosen level is blue.
+- **Choice tile** (multiple choice, `ScreenQuestion.tsx`, `ChoiceList.tsx`): a well on a 2px rule edge, with its letter in ground type on a square in its A–D colour. Not pressable, so no key edge.
+  - Screen: a 2×2 grid under the question. At the reveal the correct tile is blue with a check and the others dim to 35%.
+  - Remote: one row each on shade; the correct one has a 3px blue ring and a check, and its letter sits beside the answer.
+- **Set strip** (phone and remote): one 28px line on well-2 at the very top, "Animals · Easy", centred. The name is cut and the level never is; holding it shows the whole text over the page.
+- **Level buttons** (Game over): Easy, Medium and Hard side by side as Secondary buttons, the finished one Chosen. A finished level asks first, with Replay and Cancel in their place.
+- **Set picker search:** the search field sticks to the top of the list while it scrolls, on the ground colour.
 - **Host bar** (Screen): a well strip with a 4px rule on top. Primary on the left, Skip next to it, and More / Shortcuts / Hide on the right. Key hints sit inside the label ("Open buzzers Space").
 
 ## Motion

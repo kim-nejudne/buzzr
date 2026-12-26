@@ -10,6 +10,25 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F200 — Multiple choice: Screen, remote and phone (2026-12-26)
+**What changed:**
+- The Screen shows choices A to D under the question, with the buzzer status or the buzz banner below them. At the reveal the correct tile turns blue with a check and stands in for the answer card.
+- The remote lists the choices under the answer, the correct one marked, and puts its letter beside the answer. Read aloud lists them unmarked until the reveal; lifting the answer cover shows the letter.
+- Settings has a Multiple choice switch on the remote and in a hosting Screen's lobby, but not in Free play.
+- `design.md` has the choice tile, and the controls added in F196 to F198.
+
+**Decisions:** the F200 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F200/run.mjs` and `two.mjs`: the Screen at 1920×1080, 1280×720 and 1080×1920, the remote at 375×667, 320×568 and 1280×800, a phone at 375×667. Short, 80-character and 130-character choices, two choices and none; question, open, buzzed and reveal. No text is cut and no page overflows. A phone switched it on, joined, buzzed and scored. No console errors.
+
+**Notes for next session:** the first layout put the choices above the answer, and the judging card then hid the answer at 375×667. At 320×568 the judging card still covers the answer, as it did before.
+
+**Kim checks:** play a few questions with real phones and a TV, and say whether the tiles read well from the sofa.
+
+**How to try it:** `npm run dev`, a set with wrong choices, Settings, Multiple choice.
+
 ## F199 — Multiple choice: the switch and the server (2026-12-26)
 **What changed:**
 - `RoomSettings.multipleChoice`, off by default. `Room.showChoices` keeps the setting as it was when the question came up, so a change waits for the next question.

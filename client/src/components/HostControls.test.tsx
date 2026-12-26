@@ -469,13 +469,20 @@ describe('HostSettings', () => {
     setup(HostSettings, hostView());
     expect(toggle(/^Wrong-answer penalty/).getAttribute('aria-checked')).toBe('false');
     expect(toggle(/^Auto-open buzzers/).getAttribute('aria-checked')).toBe('false');
+    expect(toggle(/^Multiple choice/).getAttribute('aria-checked')).toBe('false');
     expect(every().textContent).toBe('Never');
     expect(toggle(/^Standings on the Screen/).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('Free play has no Multiple choice switch (F200)', () => {
+    setup(HostSettings, hostView({ freePlay: true }));
+    expect(screen.queryByRole('switch', { name: /^Multiple choice/ })).toBeNull();
   });
 
   it.each([
     [/^Wrong-answer penalty/, { wrongPenalty: true }],
     [/^Auto-open buzzers/, { autoOpenBuzzers: true }],
+    [/^Multiple choice/, { multipleChoice: true }],
     [/^Standings on the Screen/, { showStandings: false }],
   ])('switch %s sends only its own key', (name, payload) => {
     const { sent } = setup(HostSettings, hostView());
@@ -1183,7 +1190,10 @@ describe('Free play (F187)', () => {
     cleanup();
 
     setup(HostSettings, round());
-    expect(names().filter((name) => name !== 'round-points-label')).toEqual(usual);
+    // Multiple choice needs a question (F200).
+    expect(names().filter((name) => name !== 'round-points-label')).toEqual(
+      usual.filter((name) => name !== 'Multiple choice'),
+    );
     expect(names()).toContain('round-points-label');
     const settings = screen.getByRole('region', { name: 'Settings' });
     expect(settings.innerHTML).not.toMatch(/question|answer is revealed/i);

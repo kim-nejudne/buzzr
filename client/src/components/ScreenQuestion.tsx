@@ -1,5 +1,13 @@
 import { useRef, type CSSProperties } from 'react';
-import type { BuzzGap, Phase, RankedPlayer, ScreenView, TypedView } from '../../../shared/types.js';
+import { CHOICE_COLORS, CHOICE_LETTERS } from '../../../shared/constants.js';
+import type {
+  BuzzGap,
+  ChoicesView,
+  Phase,
+  RankedPlayer,
+  ScreenView,
+  TypedView,
+} from '../../../shared/types.js';
 import { imageUrl } from '../lib/api.js';
 import { useCopy } from '../lib/copy.js';
 import { signedPoints } from '../lib/results.js';
@@ -106,6 +114,7 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
               )}
             </div>
           </section>
+          {view.choices && <ChoiceTiles choices={view.choices} />}
           {view.typed ? (
             // A typed question has no buzzers; at REVEAL every player marked right is named (F88).
             <TypedBoard
@@ -118,7 +127,8 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
             />
           ) : view.phase === 'REVEAL' ? (
             <Reveal
-              answer={question.answer}
+              // The marked tile is the answer.
+              answer={view.choices ? undefined : question.answer}
               scorer={view.players.find((p) => p.id === view.scorerId)}
             />
           ) : banner ? null : (
@@ -154,6 +164,61 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
         />
       )}
     </div>
+  );
+}
+
+/** The tiles' type steps down with the longest choice, so four long ones leave the question room. */
+function choiceTextClass(texts: string[]): string {
+  const longest = Math.max(...texts.map((text) => text.length));
+  if (longest <= 32) return 'text-[max(var(--screen-min-body),min(2.4cqw,4.3cqh))]';
+  if (longest <= 80) return 'text-[max(var(--screen-min-body),min(1.9cqw,3.4cqh))]';
+  return 'text-[max(var(--screen-min-label),min(1.4cqw,2.5cqh))]';
+}
+
+/**
+ * Multiple choice (F200): the question's choices in a 2×2 grid, each the well on a 2px rule edge with
+ * its letter on a square in its A–D colour. Players still buzz, and say one out loud. At REVEAL the
+ * correct tile turns blue with a check and the others dim. Before that the view does not say which
+ * is correct, so nothing here can give it away.
+ */
+function ChoiceTiles({ choices: { texts, correct } }: { choices: ChoicesView }) {
+  return (
+    <section aria-label="Choices" className="shrink-0">
+      <ol
+        className={`grid grid-cols-2 gap-x-[min(1.6cqw,2.85cqh)] gap-y-[1.8cqh] ${choiceTextClass(texts)}`}
+      >
+        {texts.map((text, index) => {
+          const right = index === correct;
+          return (
+            <li
+              key={index}
+              data-choice={CHOICE_LETTERS[index]}
+              data-correct={right || undefined}
+              className={`flex min-w-0 items-center gap-[min(1.2cqw,2.14cqh)] border-2 px-[min(1.2cqw,2.14cqh)] py-[1.2cqh] transition-opacity ${
+                right
+                  ? 'border-accent-2 bg-accent-2 text-accent-2-ink'
+                  : `border-edge bg-surface text-ink ${correct === undefined ? '' : 'opacity-35'}`
+              }`}
+            >
+              {/* Ground type on the colour (F176). */}
+              <span
+                style={{ backgroundColor: CHOICE_COLORS[index] }}
+                className="grid size-[max(1.4em,min(3.6cqw,6.4cqh))] shrink-0 place-items-center font-display text-[max(var(--screen-min-body),min(2.5cqw,4.45cqh))] leading-none text-bg"
+              >
+                {CHOICE_LETTERS[index]}
+              </span>
+              <span className="min-w-0 flex-1 leading-tight font-semibold break-words">{text}</span>
+              {right && (
+                <>
+                  <span className="sr-only">, correct</span>
+                  <Icon name="check" className="size-[min(3.4cqw,6cqh)] shrink-0" />
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
@@ -380,15 +445,17 @@ function FalseStarts({ ids, players }: { ids: string[]; players: RankedPlayer[] 
 /**
  * The answer card under the question, and the player who got it right on a blue chip with its
  * check (UI spec, Screen view: Reveal; `screen-reveal-1080.png`). "+100" floats up beside the chip
- * in DotGothic when the correct judgement's `fx` arrives.
+ * in DotGothic when the correct judgement's `fx` arrives. With choices on the Screen the marked tile
+ * is the answer, so there is no card.
  */
 function Reveal({ answer, scorer }: { answer: string | undefined; scorer?: RankedPlayer }) {
   const recent = useRecentFx();
   const scored =
     recent?.fx.kind === 'correct' && recent.fx.playerId === scorer?.id ? recent : undefined;
+  if (answer === undefined && !scorer) return null;
   return (
     <section aria-label="Answer" className="flex shrink-0 flex-col items-start gap-[3cqh]">
-      <AnswerCard answer={answer} />
+      {answer !== undefined && <AnswerCard answer={answer} />}
       {scorer && (
         <p
           data-scorer
