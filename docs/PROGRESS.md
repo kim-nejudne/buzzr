@@ -10,6 +10,25 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F201 — Multiple choice: the set editor (2026-12-26)
+**What changed:**
+- `WrongChoicesField`: a buzz question takes up to three optional wrong choices under its answer. A blank one is flagged once left; one that repeats the answer or another choice is flagged at once.
+- Preview shows the choices as the Screen will, the correct one marked with Show answer.
+- An old Choice question opens as Buzz with its choices in place. Export and import keep them.
+- `normaliseAnswer` moved to `shared/`, so the editor, the schema and typed answers agree on what "the same" means.
+
+**Decisions:** the F201 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass. `Sets.test.tsx` timed out once with every check running at the same time, and passed three times out of three on its own.
+
+**Playtest:** headless Chromium, `.playtest/F201/run.mjs`: the editor at 375×667, 768×1024 and 1280×800 with an old Choice question and a repeated choice, and the preview at each size. No overflow, no console errors.
+
+**Notes for next session:** Paste questions still reads a question and an answer only.
+
+**Kim checks:** add wrong choices to one of your own sets on a phone.
+
+**How to try it:** `npm run dev`, Question sets, Edit, Add wrong choice.
+
 ## F200 — Multiple choice: Screen, remote and phone (2026-12-26)
 **What changed:**
 - The Screen shows choices A to D under the question, with the buzzer status or the buzz banner below them. At the reveal the correct tile turns blue with a check and stands in for the answer card.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../shared/constants.js';
+import { normaliseAnswer } from '../shared/normaliseAnswer.js';
 import type { Room, RoomSettings } from '../shared/types.js';
 import {
   ANSWERS_CLOSED_ERROR,
@@ -11,7 +12,7 @@ import {
   type ReduceResult,
 } from './reducer.js';
 import { T0, makePlayer, makeQuestion, makeRoom, makeSet, withPlayers } from './test/rooms.js';
-import { acceptedKeys, normaliseAnswer, typedGroups } from './typed.js';
+import { acceptedKeys, typedGroups } from './typed.js';
 
 function ok(result: ReduceResult): Extract<ReduceResult, { ok: true }> {
   if (!result.ok) throw new Error(`Expected ok, got error: ${result.error}`);

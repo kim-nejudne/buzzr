@@ -4,6 +4,7 @@
 import { nanoid } from 'nanoid';
 import {
   ANSWER_MAX,
+  CHOICE_TEXT_MAX,
   DEFAULT_POINTS,
   DEFAULT_SETTINGS,
   HOST_NOTES_MAX,
@@ -12,8 +13,11 @@ import {
   POINTS_MIN,
   QUESTION_TEXT_MAX,
   SET_TITLE_MAX,
+  WRONG_CHOICES_MAX,
 } from '../../../shared/constants.js';
+import { normaliseAnswer } from '../../../shared/normaliseAnswer.js';
 import type {
+  ChoicesView,
   Difficulty,
   Question,
   QuestionMode,
@@ -21,11 +25,14 @@ import type {
   ScreenView,
 } from '../../../shared/types.js';
 
-export type QuestionField = 'text' | 'answer' | 'hostNotes';
+/** `wrongChoice0` to `wrongChoice2` are the wrong choices (F201). */
+export type QuestionField = 'text' | 'answer' | 'hostNotes' | `wrongChoice${number}`;
 export type QuestionErrors = Partial<Record<QuestionField, string>>;
 
 export const QUESTION_CAP_MESSAGE = `A set holds up to ${MAX_QUESTIONS_PER_SET} questions.`;
 export const POINTS_ERROR = `Points must be a whole number from ${POINTS_MIN} to ${POINTS_MAX}.`;
+
+export const WRONG_CHOICE_BLANK = 'Write this choice, or remove it.';
 
 export function newQuestion(id = nanoid()): Question {
   return { id, text: '', answer: '', points: DEFAULT_POINTS };
@@ -112,7 +119,7 @@ export function previewView(set: QuestionSet, index: number, reveal = false): Sc
     category: null,
     difficulty: null,
     hostDevices: 0,
-    choices: null,
+    choices: source ? previewChoices(source, reveal) : null,
     // A typed question with nobody answering; no groups before the reveal (F87).
     typed:
       source?.mode === 'typed'
@@ -134,6 +141,17 @@ export function previewView(set: QuestionSet, index: number, reveal = false): Sc
         }
       : null,
   };
+}
+
+/**
+ * The choices as the Screen shows them with Multiple choice on, whatever the setting (F201). A game
+ * shuffles them; here they go by text, so the order does not give the answer away.
+ */
+function previewChoices(question: Question, reveal: boolean): ChoicesView | null {
+  const wrong = (question.wrongChoices ?? []).filter((text) => text.trim() !== '');
+  if (wrong.length === 0 || question.mode === 'typed') return null;
+  const texts = [question.answer, ...wrong].sort();
+  return { texts, ...(reveal && { correct: texts.indexOf(question.answer) }) };
 }
 
 export function removeQuestion(questions: readonly Question[], index: number): Question[] {
@@ -176,6 +194,49 @@ export function setMode(question: Question, mode: QuestionMode): Question {
   return next;
 }
 
+/** The question with these wrong choices; an empty list is stored as none. */
+function withWrongChoices(question: Question, wrongChoices: string[]): Question {
+  const next: Question = { ...question, wrongChoices };
+  if (wrongChoices.length === 0) delete next.wrongChoices;
+  return next;
+}
+
+export function canAddWrongChoice(question: Question): boolean {
+  return (question.wrongChoices?.length ?? 0) < WRONG_CHOICES_MAX;
+}
+
+/** Appends a blank wrong choice, up to 3. */
+export function addWrongChoice(question: Question): Question {
+  if (!canAddWrongChoice(question)) return question;
+  return withWrongChoices(question, [...(question.wrongChoices ?? []), '']);
+}
+
+export function setWrongChoice(question: Question, index: number, text: string): Question {
+  return withWrongChoices(
+    question,
+    (question.wrongChoices ?? []).map((choice, i) => (i === index ? text : choice)),
+  );
+}
+
+export function removeWrongChoice(question: Question, index: number): Question {
+  return withWrongChoices(
+    question,
+    (question.wrongChoices ?? []).filter((_, i) => i !== index),
+  );
+}
+
+function wrongChoiceError(question: Question, index: number): string | undefined {
+  const choices = question.wrongChoices ?? [];
+  const text = choices[index]!.trim();
+  if (text === '') return WRONG_CHOICE_BLANK;
+  const key = normaliseAnswer(text);
+  if (key === normaliseAnswer(question.answer)) return 'This is the same as the answer.';
+  if (choices.slice(0, index).some((other) => normaliseAnswer(other) === key)) {
+    return 'This is the same as another choice.';
+  }
+  return tooLong(text, CHOICE_TEXT_MAX);
+}
+
 function tooLong(value: string, max: number): string | undefined {
   return value.length > max ? `Up to ${max} characters.` : undefined;
 }
@@ -201,6 +262,13 @@ export function questionErrors(question: Question): QuestionErrors {
 
   const notes = tooLong((question.hostNotes ?? '').trim(), HOST_NOTES_MAX);
   if (notes) errors.hostNotes = notes;
+
+  if (question.mode !== 'typed') {
+    for (const index of (question.wrongChoices ?? []).keys()) {
+      const error = wrongChoiceError(question, index);
+      if (error) errors[`wrongChoice${index}`] = error;
+    }
+  }
   return errors;
 }
 

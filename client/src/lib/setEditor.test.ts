@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ANSWER_MAX,
+  CHOICE_TEXT_MAX,
   DEFAULT_POINTS,
   HOST_NOTES_MAX,
   MAX_QUESTIONS_PER_SET,
@@ -11,7 +12,9 @@ import {
 import type { Question, QuestionSet } from '../../../shared/types.js';
 import {
   addQuestion,
+  addWrongChoice,
   canAddQuestion,
+  canAddWrongChoice,
   categoriesInUse,
   duplicateQuestion,
   MODE_LABELS,
@@ -23,9 +26,11 @@ import {
   previewView,
   questionErrors,
   removeQuestion,
+  removeWrongChoice,
   reorderQuestions,
   setMode,
   setQuestionImage,
+  setWrongChoice,
   titleError,
   unusedImageIds,
   withCategory,
@@ -240,6 +245,58 @@ describe('category and difficulty', () => {
       { ...base, category: '   ' },
     ];
     expect(categoriesInUse(sets)).toEqual(['animals', 'Science']);
+  });
+});
+
+describe('wrong choices in the editor (F201)', () => {
+  const paris = (...wrongChoices: string[]) => q('a', { answer: 'Paris', wrongChoices });
+
+  it('adds blank ones up to 3, writes them, and stores none once the last is removed', () => {
+    const one = addWrongChoice(q('a', { answer: 'Paris' }));
+    expect(one).toEqual(paris(''));
+    expect(setWrongChoice(one, 0, 'Lyon')).toEqual(paris('Lyon'));
+    const three = addWrongChoice(addWrongChoice(one));
+    expect(canAddWrongChoice(three)).toBe(false);
+    expect(addWrongChoice(three)).toEqual(three);
+    expect(removeWrongChoice(paris('Lyon', 'Nice'), 0)).toEqual(paris('Nice'));
+    expect(removeWrongChoice(one, 0)).toEqual(q('a', { answer: 'Paris' }));
+  });
+
+  it('flags a blank, an over-long, and one that repeats the answer or an earlier choice', () => {
+    expect(questionErrors(paris('Lyon', 'Nice', 'Metz'))).toEqual({});
+    expect(questionErrors(paris(' ', ' PARIS', 'x'.repeat(CHOICE_TEXT_MAX + 1)))).toEqual({
+      wrongChoice0: 'Write this choice, or remove it.',
+      wrongChoice1: 'This is the same as the answer.',
+      wrongChoice2: `Up to ${CHOICE_TEXT_MAX} characters.`,
+    });
+    expect(questionErrors(paris('Orléans', 'orleans'))).toEqual({
+      wrongChoice1: 'This is the same as another choice.',
+    });
+    expect(needsAttention(paris(''))).toBe(true);
+  });
+
+  it('a typed question is not judged by the choices it keeps', () => {
+    expect(questionErrors({ ...paris('', 'Paris'), mode: 'typed' })).toEqual({});
+  });
+
+  it('the preview shows them by text, marks the answer only in the reveal, and skips a blank', () => {
+    const set = (question: Question): QuestionSet => ({
+      id: 's',
+      title: 'Quiz',
+      questions: [question],
+      createdAt: 1,
+      updatedAt: 2,
+      schemaVersion: 1,
+    });
+    const view = previewView(set(paris('Rome', '', 'Lyon')), 0);
+    expect(view.choices).toEqual({ texts: ['Lyon', 'Paris', 'Rome'] });
+    expect(JSON.stringify(view)).not.toContain('correct');
+    expect(previewView(set(paris('Rome', 'Lyon')), 0, true).choices).toEqual({
+      texts: ['Lyon', 'Paris', 'Rome'],
+      correct: 1,
+    });
+    expect(previewView(set(q('a')), 0).choices).toBeNull();
+    expect(previewView(set({ ...paris('Rome'), mode: 'typed' }), 0).choices).toBeNull();
   });
 });
 

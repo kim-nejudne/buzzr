@@ -34,6 +34,7 @@ import { PageShell } from '../components/PageShell.js';
 import { PasteQuestions } from '../components/PasteQuestions.js';
 import { QuestionPreview } from '../components/QuestionPreview.js';
 import { discardDraft, publishDraft } from '../lib/adminBuiltIns.js';
+import { WrongChoicesField } from '../components/WrongChoicesField.js';
 import { useAdminSession } from '../lib/adminSession.js';
 import { type SaveStatus, useAutosave } from '../lib/autosave.js';
 import { loadBuiltInSets } from '../lib/builtInSets.js';
@@ -1041,6 +1042,10 @@ function QuestionCard({
           onBlur={() => onTouch(`${question.id}:hostNotes`)}
         />
       </div>
+
+      {question.mode !== 'typed' && (
+        <WrongChoicesField id={base} question={question} errors={errors} onChange={onChange} />
+      )}
 
       {dropping && (
         // EDT-09: the whole card takes the file. Decorative: the drop itself reports any problem.

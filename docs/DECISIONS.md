@@ -954,3 +954,5 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F200 | On the remote the answer, with its letter, comes before the list of choices | On a small phone the judging card covers the foot of the page, and the letter is what the host needs when a player says "B" |
 | 2026-12-26 | F200 | At the reveal the marked tile replaces the answer card | The answer would be on the Screen twice, and the question needs the room |
 | 2026-12-26 | F200 | The Screen's tile type steps down by the longest choice: up to 32, 80 or more characters | An answer may run to 200 characters, and four long tiles must leave room for the question at 720p |
+| 2026-12-26 | F201 | The preview always shows a question's choices, whatever the room setting, in the order of their text | The editor knows no room. Text order gives nothing away, and the host sees how four choices fit |
+| 2026-12-26 | F201 | A typed question hides its wrong choices but keeps them in the draft | Switching back to Buzz then loses nothing; play and export drop them |

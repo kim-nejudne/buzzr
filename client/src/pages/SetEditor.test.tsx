@@ -931,6 +931,76 @@ describe('Set editor images', () => {
   });
 });
 
+describe('Set editor wrong choices (F201)', () => {
+  const saved = async () => (await getSet('set-1'))!.questions[0]!;
+  const input = (n: number) => card(1).getByLabelText(`Wrong choice ${n}`) as HTMLInputElement;
+  const add = () => card(1).queryByRole('button', { name: 'Add wrong choice' });
+  const remove = (n: number) => card(1).getByRole('button', { name: `Remove wrong choice ${n}` });
+
+  it('adds up to three, focusing each, and saves them', async () => {
+    await seed([q('a', { answer: 'Paris' })]);
+    await renderEditor();
+    expect(card(1).queryByLabelText('Wrong choice 1')).toBeNull();
+    for (const [index, text] of ['Lyon', 'Nice', 'Metz'].entries()) {
+      fireEvent.click(add()!);
+      expect(document.activeElement).toBe(input(index + 1));
+      type(input(index + 1), text);
+    }
+    expect(add()).toBeNull();
+    await settle();
+    expect((await saved()).wrongChoices).toEqual(['Lyon', 'Nice', 'Metz']);
+  });
+
+  it('removes one, keeping the focus on the card', async () => {
+    await seed([q('a', { answer: 'Paris', wrongChoices: ['Lyon', 'Nice'] })]);
+    await renderEditor();
+    fireEvent.click(remove(1));
+    expect(input(1).value).toBe('Nice');
+    expect(document.activeElement).toBe(add());
+    fireEvent.click(remove(1));
+    await settle();
+    expect(await saved()).not.toHaveProperty('wrongChoices');
+  });
+
+  it('flags a blank one once left, and one equal to the answer or another at once', async () => {
+    await seed([q('a', { answer: 'Paris', wrongChoices: ['Lyon'] })]);
+    await renderEditor();
+    fireEvent.click(add()!);
+    const blank = 'Write this choice, or remove it.';
+    expect(card(1).queryByText(blank)).toBeNull();
+    fireEvent.blur(input(2));
+    expect(card(1).getByText(blank)).toBeTruthy();
+    expect(input(2).getAttribute('aria-invalid')).toBe('true');
+    type(input(2), 'lyon');
+    expect(card(1).getByText('This is the same as another choice.')).toBeTruthy();
+    type(input(2), 'Rome');
+    type(card(1).getByLabelText('Answer'), 'Rome');
+    expect(card(1).getByText('This is the same as the answer.')).toBeTruthy();
+  });
+
+  it('an old Choice question opens as Buzz with its choices, and has no Choice mode', async () => {
+    const old = { mode: 'choice', choices: ['Lyon', 'Paris', 'Nice'], correctChoice: 1 };
+    await seed([q('a', { answer: 'Paris', ...(old as object) })]);
+    await renderEditor();
+    const mode = card(1).getByLabelText('Mode') as HTMLSelectElement;
+    expect(mode.value).toBe('buzz');
+    expect([...mode.options].map((option) => option.textContent)).toEqual(['Buzz', 'Typed']);
+    expect((card(1).getByLabelText('Answer') as HTMLInputElement).value).toBe('Paris');
+    expect([input(1).value, input(2).value]).toEqual(['Lyon', 'Nice']);
+  });
+
+  it('a typed question hides them and Buzz brings them back', async () => {
+    await seed([q('a', { answer: 'Paris', wrongChoices: ['Lyon'] })]);
+    await renderEditor();
+    const mode = card(1).getByLabelText('Mode');
+    fireEvent.change(mode, { target: { value: 'typed' } });
+    expect(card(1).queryByLabelText('Wrong choice 1')).toBeNull();
+    expect(add()).toBeNull();
+    fireEvent.change(mode, { target: { value: 'buzz' } });
+    expect(input(1).value).toBe('Lyon');
+  });
+});
+
 describe('Set editor typed questions (F87)', () => {
   const saved = async () => (await getSet('set-1'))!.questions[0]!;
   const pick = (mode: string) =>

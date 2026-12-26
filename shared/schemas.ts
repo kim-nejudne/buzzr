@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { withoutChoiceMode } from './choiceMode.js';
+import { normaliseAnswer } from './normaliseAnswer.js';
 import {
   ADMIN_PASSWORD_MAX,
   ANSWER_MAX,
@@ -100,10 +101,6 @@ const emptySchema = z.object({});
 
 // ---------- Question sets ----------
 
-/** Two choices that read the same, whatever their case, accents and spacing. */
-const choiceKey = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
-
 /**
  * A question to play. A Choice question from before F199 reads as a buzz question with its choices
  * kept. A wrong choice that repeats the answer or another one is dropped, so the Screen never shows
@@ -141,9 +138,9 @@ export const questionSchema = z
   )
   .transform(({ wrongChoices, ...q }): Question => {
     if (wrongChoices === undefined || q.mode === 'typed') return q;
-    const seen = new Set([choiceKey(q.answer)]);
+    const seen = new Set([normaliseAnswer(q.answer)]);
     const kept = wrongChoices.filter((text) => {
-      const key = choiceKey(text);
+      const key = normaliseAnswer(text);
       return !seen.has(key) && seen.add(key);
     });
     return kept.length === 0 ? q : { ...q, wrongChoices: kept };

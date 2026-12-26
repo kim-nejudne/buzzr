@@ -2,6 +2,7 @@
 // machine" in docs/SPEC.md. No I/O, timers, clocks or randomness: the gateway supplies `now` and
 // runs the returned effects.
 
+import { normaliseAnswer } from '../shared/normaliseAnswer.js';
 import {
   COLLECTION_WINDOW_MS,
   GAME_ENDED_ERROR,
@@ -24,7 +25,7 @@ import type {
 } from '../shared/types.js';
 import { buzzGaps, inWindow, makeBuzz, rankOpening } from './fairness.js';
 import { freePlaySet } from './room.js';
-import { normaliseAnswer, typedGroups } from './typed.js';
+import { typedGroups } from './typed.js';
 
 /** The error for an action the transitions table does not list for the current phase. */
 export const WRONG_PHASE_ERROR = 'Not allowed in this phase';

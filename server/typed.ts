@@ -1,6 +1,7 @@
 // Typed answers (F87): grouping by normalised text and pre-marking against the accepted answers.
 // Pure helpers shared by the reducer (scoring) and the views (groups).
 
+import { normaliseAnswer } from '../shared/normaliseAnswer.js';
 import type { Question, Room, TypedAnswers } from '../shared/types.js';
 
 /** A group of players whose answers normalise alike, as the reducer and views see it. */
@@ -10,14 +11,6 @@ export interface Group {
   playerIds: string[];
   preMarked: boolean;
   correct: boolean;
-}
-
-/**
- * The key two answers share when they should count as the same: case, accents and spacing are
- * ignored, so "  Beyoncé " and "beyonce" match. Punctuation still counts.
- */
-export function normaliseAnswer(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /** The keys a typed question accepts: its answer, and each line of its host notes. */

@@ -497,14 +497,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F200 Multiple choice: Screen, remote and phone
 
-- [ ] F201 Multiple choice: the set editor
-  - Spec: Proposed spec changes, Multiple choice (Set editor)
-  - Depends: F199
-  - Done when:
-    - A buzz question can take 1 to 3 optional wrong choices beside its answer. The Choice mode is gone from the menu.
-    - An old Choice question opens with its choices in place. Preview, export and import keep them.
-    - A wrong choice equal to the answer or to another one is flagged.
-  - Tests: editor and import tests.
+- [x] F201 Multiple choice: the set editor
 
 - [ ] F202 Wrong choices for the 60 starter sets
   - Spec: Proposed spec changes, Multiple choice (Built-in sets)
