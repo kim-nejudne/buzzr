@@ -26,10 +26,11 @@ const entry = (overrides: Partial<GenerationHistoryEntry> = {}): GenerationHisto
 
 describe('adminHistory text (F128)', () => {
   it('names each kind, a replace covering additions too', () => {
-    expect([kindText('generate'), kindText('regenerate'), kindText('replace')]).toEqual([
+    expect((['generate', 'regenerate', 'replace', 'choices'] as const).map(kindText)).toEqual([
       'Generate',
       'Regenerate',
       'Replace or add',
+      'Add choices',
     ]);
   });
 

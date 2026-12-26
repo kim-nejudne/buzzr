@@ -52,6 +52,7 @@ try {
   );
   result.questions.forEach((q, i) => {
     console.log(`\n${i + 1}. ${q.text}\n   Answer: ${q.answer}`);
+    if (q.wrongChoices) console.log(`   Wrong choices: ${q.wrongChoices.join(' | ')}`);
     if (q.hostNotes) console.log(`   Notes: ${q.hostNotes}`);
   });
   const { usage } = result;

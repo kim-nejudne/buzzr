@@ -102,25 +102,50 @@ afterEach(() => {
 
 describe('checkEdit', () => {
   const q = QUESTIONS[1]!;
+  const fields = (overrides: object = {}) => ({
+    text: 'New text',
+    answer: ' Tigris ',
+    hostNotes: '',
+    wrongChoices: [] as string[],
+    ...overrides,
+  });
+  const bodyFor = (question: Question, wrongChoices: string[]) => {
+    const checked = checkEdit(question, fields({ wrongChoices }));
+    return checked.ok ? checked.body : checked;
+  };
+
+  it('sends wrong choices only when they changed, trimmed and without blanks (F203)', () => {
+    const had = { ...q, wrongChoices: ['Euphrates', 'Nile'] };
+    expect(bodyFor(had, ['Euphrates', ' Nile ', ''])).not.toHaveProperty('wrongChoices');
+    expect(bodyFor(had, ['Euphrates', 'Jordan'])).toMatchObject({
+      wrongChoices: ['Euphrates', 'Jordan'],
+    });
+    expect(bodyFor(had, [])).toMatchObject({ wrongChoices: [] });
+    // A typed question keeps the ones it does not show.
+    expect(bodyFor({ ...had, mode: 'typed' }, [])).not.toHaveProperty('wrongChoices');
+  });
+
+  it('refuses a wrong choice that repeats the answer or another one', () => {
+    expect(bodyFor(q, ['tigris'])).toEqual({ ok: false, errors: {} });
+    expect(bodyFor(q, ['Nile', 'nile'])).toEqual({ ok: false, errors: {} });
+  });
 
   it('trims the fields and drops blank notes', () => {
-    expect(checkEdit(q, { text: '  New text ', answer: ' Tigris ', hostNotes: '  ' })).toEqual({
+    expect(checkEdit(q, fields({ text: '  New text ', hostNotes: '  ' }))).toEqual({
       ok: true,
       body: { text: 'New text', answer: 'Tigris' },
     });
   });
 
   it('names each field the shared question schema refuses', () => {
-    expect(checkEdit(q, { text: ' ', answer: '', hostNotes: 'x' })).toEqual({
+    expect(checkEdit(q, fields({ text: ' ', answer: '' }))).toEqual({
       ok: false,
       errors: { text: 'A question needs text or an image', answer: 'The answer is required' },
     });
   });
 
   it('lets a picture question keep blank text', () => {
-    expect(checkEdit({ ...q, imageId: 'img1' }, { text: '', answer: 'A', hostNotes: '' }).ok).toBe(
-      true,
-    );
+    expect(checkEdit({ ...q, imageId: 'img1' }, fields({ text: '' })).ok).toBe(true);
   });
 });
 
@@ -183,6 +208,37 @@ describe('Level review list', () => {
     });
     // Never a whole-set save.
     expect(calls.some((c) => c.key.includes('/draft') && c.init?.method === 'PUT')).toBe(false);
+  });
+
+  it('shows the wrong choices, or None, and edits them with the question (F203)', async () => {
+    const wrongChoices = ['Euphrates', 'Nile', 'Jordan'];
+    const with3 = { ...QUESTIONS[1]!, wrongChoices };
+    const set = { ...SET, questions: [QUESTIONS[0]!, with3, QUESTIONS[2]!] };
+    const saved = { ...with3, wrongChoices: ['Euphrates', 'Volga', 'Jordan'] };
+    const calls = renderAt({
+      [DRAFT]: [draft(set)],
+      [CATEGORIES]: [UNREVIEWED],
+      [PUT_Q2]: [draft({ ...set, questions: [QUESTIONS[0]!, saved, QUESTIONS[2]!] })],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit question 2' }));
+    expect(within(card(1)).getByText('Wrong choices').nextSibling!.textContent).toBe('None');
+
+    const second = within(card(2)).getByLabelText('Wrong choice 2');
+    expect((second as HTMLInputElement).value).toBe('Nile');
+    fireEvent.change(second, { target: { value: 'tigris' } });
+    expect(within(card(2)).getByText('This is the same as the answer.')).toBeTruthy();
+    fireEvent.click(within(card(2)).getByRole('button', { name: 'Save' }));
+    expect(callsTo(calls, PUT_Q2)).toBe(0);
+
+    fireEvent.change(second, { target: { value: 'Volga' } });
+    fireEvent.click(within(card(2)).getByRole('button', { name: 'Save' }));
+    expect(await within(card(2)).findByText('Volga')).toBeTruthy();
+    expect(bodyOf(calls, PUT_Q2)).toMatchObject({ wrongChoices: saved.wrongChoices });
+    expect(
+      within(card(2))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(saved.wrongChoices);
   });
 
   it('refuses a blank answer with the schema message and sends nothing', async () => {
@@ -551,6 +607,7 @@ describe('Replace and Add a question (F118)', () => {
       text: 'Which river flows through Baghdad?',
       answer: 'Tigris',
       hostNotes: 'Not the Euphrates.',
+      wrongChoices: [],
     });
     expect(within(card(2)).queryByRole('button', { name: /Undo/ })).toBeNull();
   });

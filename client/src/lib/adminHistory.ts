@@ -14,6 +14,7 @@ export async function loadHistory(): Promise<AdminHistoryResponse> {
 const KIND_TEXT: Record<GenerationHistoryEntry['kind'], string> = {
   generate: 'Generate',
   regenerate: 'Regenerate',
+  choices: 'Add choices',
   // The log does not tell a replacement from an addition: both are one question asked for.
   replace: 'Replace or add',
 };

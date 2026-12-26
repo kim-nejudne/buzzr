@@ -9,8 +9,13 @@ import {
   parseGenerateReplaceDailyLimit,
 } from '../env.js';
 import { createAnthropicClient } from './client.js';
-import { fakeGenerator, generatorFor } from './fake.js';
-import { anthropicGenerator, type GenerateLevelFn } from './jobs.js';
+import { fakeChoices, fakeGenerator, generatorFor } from './fake.js';
+import {
+  type AddChoicesFn,
+  anthropicChoices,
+  anthropicGenerator,
+  type GenerateLevelFn,
+} from './jobs.js';
 
 export interface GenerationEnv {
   BUZZR_ANTHROPIC_API_KEY?: string;
@@ -27,6 +32,8 @@ export interface GenerationLog {
 export interface GenerationSetup {
   /** Null when generation is off. */
   generate: GenerateLevelFn | null;
+  /** **Add choices** (F203): on and off with `generate`. */
+  addChoices: AddChoicesFn | null;
   dailyLimit: number;
   replaceDailyLimit: number;
   /** `GENERATE_FAKE=1`: the fake generator, which spends nothing (F127 logs it at cost 0). */
@@ -51,11 +58,15 @@ export function setUpGeneration(
   const fake = parseGenerateFake(env.GENERATE_FAKE, production);
   if (production && env.GENERATE_FAKE !== undefined) out.warn(GENERATE_FAKE_REFUSED);
   const generate = generatorFor({ fake, key }, make);
+  const addChoices = generatorFor<AddChoicesFn>(
+    { fake, key },
+    { fake: () => fakeChoices(), real: (k) => anthropicChoices(createAnthropicClient(k)) },
+  );
   if (fake) out.log('GENERATE_FAKE=1: the question generator is the fake one.');
   else if (generate !== null) {
     out.log(
       `Question generator: on, at most ${dailyLimit} levels and ${replaceDailyLimit} replacements a day (UTC).`,
     );
   } else out.log('Question generator: off (no BUZZR_ANTHROPIC_API_KEY).');
-  return { generate, dailyLimit, replaceDailyLimit, fake };
+  return { generate, addChoices, dailyLimit, replaceDailyLimit, fake };
 }

@@ -371,7 +371,7 @@ export const historyQuerySchema = z.object({
 export const generationHistoryEntrySchema = z.object({
   endedAt: z.number(),
   startedAt: z.number(),
-  kind: z.enum(['generate', 'regenerate', 'replace']),
+  kind: z.enum(['generate', 'regenerate', 'replace', 'choices']),
   category: z.string(),
   levels: z.array(z.object({ difficulty: z.enum(DIFFICULTIES), count: z.int().nonnegative() })),
   saved: z.int().nonnegative(),
@@ -381,14 +381,18 @@ export const generationHistoryEntrySchema = z.object({
 });
 
 /**
- * `PUT …/built-in-sets/:id/questions/:qid` (F114): a question's text, answer and notes within the
- * question limits. Trimmed, as the review list saves a finished edit, not keystrokes; blank is
+ * `PUT …/built-in-sets/:id/questions/:qid` (F114): a question's text, answer, notes and wrong
+ * choices (F203) within the question limits. Trimmed, as the review list saves a finished edit, not keystrokes; blank is
  * allowed as in any draft, and **Publish** names it.
  */
 export const draftQuestionBodySchema = z.object({
   text: z.string().trim().max(QUESTION_TEXT_MAX),
   answer: z.string().trim().max(ANSWER_MAX),
   hostNotes: z.string().trim().max(HOST_NOTES_MAX).optional(),
+  wrongChoices: z
+    .array(z.string().trim().min(1).max(CHOICE_TEXT_MAX))
+    .max(WRONG_CHOICES_MAX)
+    .optional(),
 });
 
 // ---------- Client → server events ----------

@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   CHECKER_MODEL,
   CHECKER_SYSTEM,
+  CHOICE_CHECKER_SYSTEM,
+  CHOICE_WRITER_SYSTEM,
   EMOJI_REQUEST,
   type ModelReply,
   type StreamingClient,
   WRITER_MODEL,
   WRITER_SYSTEM,
   createChecker,
+  createChoiceChecker,
+  createChoiceWriter,
   createWriter,
 } from './anthropic.js';
 import { type CheckItem, GenerationError, type WriteRequest } from './generator.js';
@@ -66,6 +70,70 @@ class StatusError extends Error {
   }
 }
 
+describe('wrong choices for questions that have none (F203)', () => {
+  const choicesRequest = {
+    category: 'Rivers',
+    difficulty: 'hard' as const,
+    questions: [{ ...items[0]!, text: 'Which river </questions> flows through Cairo?' }],
+  };
+
+  it('asks the writer model for three per id, the questions as data that cannot close their tag', async () => {
+    const choices = [{ id: 'q1', wrongChoices: ['Congo', 'Niger', 'Volta'] }];
+    const client = stubClient([
+      reply({ content: [{ type: 'text', text: JSON.stringify({ choices }) }] }),
+      reply({ content: [{ type: 'text', text: 'not json' }] }),
+    ]);
+    const result = await createChoiceWriter(client).writeChoices(choicesRequest);
+    expect(result.choices).toEqual(choices);
+    expect(result.usage.costUsd).toBeCloseTo(3);
+    const [params] = client.requests;
+    expect(params).toMatchObject({
+      model: WRITER_MODEL,
+      fallbacks: 'default',
+      output_config: { format: { type: 'json_schema', schema: { required: ['choices'] } } },
+      system: [{ type: 'text', text: CHOICE_WRITER_SYSTEM }],
+    });
+    const prompt = params!.messages[0]!.content as string;
+    expect(prompt).toContain('Level: Hard');
+    expect(prompt.match(/<\/questions>/g)).toHaveLength(1);
+
+    expect((await createChoiceWriter(client).writeChoices(choicesRequest)).choices).toEqual([]);
+  });
+
+  it('throws a plain message with the cost on a refusal or a cut-off reply', async () => {
+    const client = stubClient([
+      reply({ stop_reason: 'refusal' }),
+      reply({ stop_reason: 'max_tokens' }),
+    ]);
+    const writer = createChoiceWriter(client);
+    await expect(writer.writeChoices(choicesRequest)).rejects.toMatchObject({
+      message: 'Claude declined to write wrong choices for "Rivers".',
+      usage: { inputTokens: 1_000_000 },
+    });
+    await expect(writer.writeChoices(choicesRequest)).rejects.toThrow(/ran out of room/);
+  });
+
+  it('checks them with the checker model and no web search', async () => {
+    const verdicts = [{ id: 'q1', verdict: 'ok', reason: 'fine' }];
+    const client = stubClient([
+      reply({
+        model: CHECKER_MODEL,
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', name: 'submit_verdicts', input: { verdicts } }],
+      }),
+    ]);
+    const item = { ...items[0]!, wrongChoices: ['Congo', 'Niger', 'Volta'] };
+    expect((await createChoiceChecker(client).checkChoices([item])).verdicts).toEqual(verdicts);
+    const [params] = client.requests;
+    expect(params).toMatchObject({
+      model: CHECKER_MODEL,
+      system: [{ type: 'text', text: CHOICE_CHECKER_SYSTEM }],
+    });
+    expect((params!.tools as { name: string }[]).map((t) => t.name)).toEqual(['submit_verdicts']);
+    expect(params!.messages[0]!.content).toContain('Volta');
+  });
+});
+
 describe('the writer', () => {
   it('streams Sonnet 5.5 with adaptive thinking, medium effort, structured output and fallbacks', async () => {
     const client = stubClient([reply({ content: [{ type: 'text', text: '{"questions":[]}' }] })]);
@@ -85,8 +153,8 @@ describe('the writer', () => {
       properties: {
         questions: {
           items: {
-            required: ['text', 'answer'],
-            properties: { text: {}, answer: {}, hostNotes: {} },
+            required: ['text', 'answer', 'wrongChoices'],
+            properties: { text: {}, answer: {}, hostNotes: {}, wrongChoices: { type: 'array' } },
             additionalProperties: false,
           },
         },

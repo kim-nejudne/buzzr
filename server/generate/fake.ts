@@ -3,20 +3,24 @@
 // in each stage so the progress shows, and writes plain numbered questions. A category whose name
 // holds "fail" fails its level; one that holds "short" comes back two questions short. A cancel
 // (F113) stops it after the step it is in, as the real one stops after its current API call.
-// Asked for an emoji (F129), it gives 🎯.
+// Asked for an emoji (F129), it gives 🎯. `fakeChoices` stands in for **Add choices** (F203).
 
 import { DIFFICULTY_LABELS } from '../../shared/constants.js';
 import { GenerationCancelled, GenerationError } from './generator.js';
-import type { GenerateLevelFn } from './jobs.js';
+import type { AddChoicesFn, GenerateLevelFn } from './jobs.js';
 import { emptyUsage } from './pricing.js';
 
 /** How many questions short a "short" category comes back. */
 const SHORT_BY = 2;
 
-export function fakeGenerator({
-  stepMs = 1500,
-  wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
-}: { stepMs?: number; wait?: (ms: number) => Promise<void> } = {}): GenerateLevelFn {
+interface FakeOptions {
+  stepMs?: number;
+  wait?: (ms: number) => Promise<void>;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function fakeGenerator({ stepMs = 1500, wait = sleep }: FakeOptions = {}): GenerateLevelFn {
   return async (request, onStage, signal) => {
     const name = request.category.toLowerCase();
     const usage = { ...emptyUsage(), inputTokens: 1000, outputTokens: 500, costUsd: 0.01 };
@@ -40,10 +44,31 @@ export function fakeGenerator({
     const questions = [];
     for (let n = request.avoid.length + 1; questions.length < count; n++) {
       const text = `${request.category} ${label} question ${n}?`;
-      if (!taken.has(text)) questions.push({ text, answer: `Answer ${n}` });
+      if (!taken.has(text))
+        questions.push({ text, answer: `Answer ${n}`, wrongChoices: fakeWrong(n) });
     }
     // Asked for the category's emoji, it always suggests 🎯 (F129).
     return { questions, short, usage, ...(request.wantEmoji === true ? { emoji: '🎯' } : {}) };
+  };
+}
+
+const fakeWrong = (n: number) => ['A', 'B', 'C'].map((letter) => `Wrong ${n}${letter}`);
+
+/** Three plain wrong choices for each question, with the same waits, "fail" and "short" names. */
+export function fakeChoices({ stepMs = 1500, wait = sleep }: FakeOptions = {}): AddChoicesFn {
+  return async ({ category, questions }, onStage, signal) => {
+    const name = category.toLowerCase();
+    const usage = { ...emptyUsage(), inputTokens: 1000, outputTokens: 500, costUsd: 0.01 };
+    for (const stage of ['writing', 'checking'] as const) {
+      onStage(stage);
+      await wait(stepMs);
+      if (signal?.aborted) throw new GenerationCancelled(usage);
+    }
+    if (name.includes('fail')) {
+      throw new GenerationError('The fake generator fails every category named “fail”.');
+    }
+    const kept = name.includes('short') ? questions.slice(SHORT_BY) : questions;
+    return { choices: new Map(kept.map((q, i) => [q.id, fakeWrong(i + 1)])), usage };
   };
 }
 
@@ -52,10 +77,10 @@ export function fakeGenerator({
  * production, see `parseGenerateFake`), else the real one when there is a key, else none
  * (generation off).
  */
-export function generatorFor(
+export function generatorFor<T = GenerateLevelFn>(
   { fake, key }: { fake: boolean; key: string | null },
-  make: { fake: () => GenerateLevelFn; real: (key: string) => GenerateLevelFn },
-): GenerateLevelFn | null {
+  make: { fake: () => T; real: (key: string) => T },
+): T | null {
   if (fake) return make.fake();
   return key === null ? null : make.real(key);
 }

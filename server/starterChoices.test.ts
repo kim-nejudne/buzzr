@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { acceptedAnswers } from './generate/wrongChoices.js';
 import { normaliseAnswer } from '../shared/normaliseAnswer.js';
 import { questionSetSchema } from '../shared/schemas.js';
 import { STARTER_SETS } from '../shared/starterSets/index.js';
@@ -8,14 +9,6 @@ import { STARTER_CHOICES, withStarterChoices } from './starterChoices.js';
 const questions = STARTER_SETS.flatMap((set) => set.questions);
 const wrongFor = (id: string) => [...STARTER_CHOICES.get(id)!];
 
-/** What the host notes accept: each phrase after "accept:" or "also accept:", up to the full stop. */
-function accepted({ hostNotes = '' }: Question): string[] {
-  return [...hostNotes.matchAll(/accept:?\s+([^.]*)/gi)]
-    .flatMap((match) => match[1]!.split(/,|\bor\b|\(|\)/))
-    .map(normaliseAnswer)
-    .filter(Boolean);
-}
-
 describe('STARTER_CHOICES', () => {
   it('has three for each of the 900 starter questions, and for no other', () => {
     expect([...STARTER_CHOICES.keys()]).toEqual(questions.map((q) => q.id));
@@ -24,7 +17,7 @@ describe('STARTER_CHOICES', () => {
 
   it('none repeats the answer, another choice or an answer the host notes accept', () => {
     for (const q of questions) {
-      const right = [q.answer, ...accepted(q)].map(normaliseAnswer);
+      const right = [q.answer, ...acceptedAnswers(q.hostNotes)].map(normaliseAnswer);
       const wrong = wrongFor(q.id).map(normaliseAnswer);
       expect(new Set(wrong).size, q.id).toBe(3);
       for (const choice of wrong) expect(right, `${q.id}: ${choice}`).not.toContain(choice);

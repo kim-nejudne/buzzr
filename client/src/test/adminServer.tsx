@@ -52,6 +52,7 @@ export const level = (overrides: Partial<AdminCategoryLevel> = {}): AdminCategor
   title: 'Rivers – Easy',
   difficulty: 'easy',
   questions: 15,
+  needChoices: 0,
   wanted: null,
   status: 'live',
   reviewed: true,

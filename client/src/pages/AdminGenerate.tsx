@@ -12,6 +12,7 @@ import {
   loadCategories,
   loadJob,
   regenerateSet,
+  startChoices,
   startGeneration,
 } from '../lib/adminCategories.js';
 import { blockedBy, ended, unsavedLevels } from '../lib/generationJob.js';
@@ -26,9 +27,9 @@ export const UNREACHABLE_TEXT = 'Cannot reach the server. Still trying every 2 s
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** Where a finished job leads: the category's review, or the level's list for a regenerate. */
+/** Where a finished job leads: the category's page, or the level's list for a regenerate. */
 export function doneRoute(job: GenerateJob): string {
-  if (job.kind === 'generate' || job.setId === null) return categoryRoute(job.category);
+  if (job.setId === null) return categoryRoute(job.category);
   return levelRoute(job.category, job.setId);
 }
 
@@ -179,14 +180,16 @@ function JobView({ jobId, onFollow }: FollowProps & { jobId: string }) {
   function tryAgain(failed: GenerateJob) {
     setWorking(true);
     setError(null);
-    const start =
-      failed.kind === 'generate' || failed.setId === null
-        ? startGeneration({
-            category: failed.category,
-            ...(failed.guidance ? { guidance: failed.guidance } : {}),
-            levels: unsavedLevels(failed),
-          })
-        : regenerateSet(failed.setId);
+    let start: Promise<string>;
+    if (failed.kind === 'choices') start = startChoices(failed.category);
+    else if (failed.setId !== null) start = regenerateSet(failed.setId);
+    else {
+      start = startGeneration({
+        category: failed.category,
+        ...(failed.guidance ? { guidance: failed.guidance } : {}),
+        levels: unsavedLevels(failed),
+      });
+    }
     start.then(
       (id) => onFollow(id),
       (err: unknown) => {
@@ -197,9 +200,9 @@ function JobView({ jobId, onFollow }: FollowProps & { jobId: string }) {
   }
 
   const stopped = job.state === 'failed' || job.state === 'cancelled';
-  const savedSome = job.kind === 'generate' && job.finished.length > 0;
+  const savedSome = job.setId === null && job.finished.length > 0;
   // Every level saved, yet failed (a late error): there is no rest to try.
-  const nothingLeft = job.kind === 'generate' && unsavedLevels(job).length === 0;
+  const nothingLeft = job.setId === null && unsavedLevels(job).length === 0;
   let actions;
   if (stopped) {
     actions = (

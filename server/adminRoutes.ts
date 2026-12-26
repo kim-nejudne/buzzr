@@ -77,7 +77,7 @@ const DRAFT_BODY_ERROR = 'Send the draft as a set.';
 const NO_DRAFT_ERROR = 'There is no draft with that id.';
 const NO_QUESTION_ERROR = 'The draft has no question with that id.';
 const QUESTION_BODY_ERROR =
-  'Send the question as {text, answer, hostNotes?}: text of at most 300 characters, an answer of at most 200, notes of at most 500.';
+  'Send the question as {text, answer, hostNotes?, wrongChoices?}: text of at most 300 characters, an answer of at most 200, notes of at most 500, up to 3 wrong choices of at most 80.';
 
 /**
  * `/api/admin/*`, mounted only when `ADMIN_PASSWORD_HASH` is set (F105). Later admin routes go behind
@@ -525,7 +525,7 @@ function questionRoutes(
     res.json({ set: saved!, draft: true, live } satisfies AdminDraftResponse);
   };
 
-  // Text, answer and notes only: points, mode and choices stay as they are. Also Undo's way to put
+  // Text, answer, notes and wrong choices only: points and mode stay as they are. Also Undo's way to put
   // back a replaced question, which keeps its id (`replaced.old`).
   router.put(
     '/built-in-sets/:id/questions/:qid',
@@ -538,7 +538,7 @@ function questionRoutes(
       if (!target) return;
       const parsed = draftQuestionBodySchema.safeParse(req.body);
       if (!parsed.success) return sendError(res, 400, QUESTION_BODY_ERROR);
-      const { text, answer, hostNotes } = parsed.data;
+      const { text, answer, hostNotes, wrongChoices } = parsed.data;
       await changeQuestion(res, target, (questions, index) =>
         questions.map((q, i) => {
           if (i !== index) return q;
@@ -546,6 +546,9 @@ function questionRoutes(
           // Blank or absent notes are no notes, so Undo can put back a question that had none.
           delete edited.hostNotes;
           if (hostNotes) edited.hostNotes = hostNotes;
+          // Not sent, they stay; an empty list removes them (F203).
+          if (wrongChoices) edited.wrongChoices = wrongChoices;
+          if (wrongChoices?.length === 0) delete edited.wrongChoices;
           return edited;
         }),
       );

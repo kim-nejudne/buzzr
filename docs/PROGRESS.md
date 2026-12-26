@@ -10,6 +10,26 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F203 — Multiple choice: Add choices in admin (2026-12-26)
+**What changed:**
+- A category's page says how many questions have no wrong choices and offers **Add choices**. It starts a job of kind `choices` (`POST /api/admin/categories/:name/choices`): Sonnet writes three for each, Haiku checks them, and the missing ones are written again for up to two more rounds.
+- The result goes into each level's draft, marked for review. The live set does not change until it is published. A question edited while the job runs keeps the edit and gets no choices.
+- Generated, regenerated and replaced questions come with wrong choices. Bad choices never cost the question.
+- The level review shows the wrong choices, edits them with the question, and Undo puts the old ones back.
+- The job has its own words on the progress page, the category list and the overview, and its own line with its cost in the history.
+
+**Decisions:** the F203 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass. `Sets.test.tsx` timed out again under a full parallel run: one look by role through 61 sets takes most of a second, and `waitFor` gives up after one. Its `card` helper now waits up to four seconds.
+
+**Playtest:** headless Chromium with `GENERATE_FAKE=1`, `.playtest/F203/`: Add choices on a two-level category at 375×667 and 1280×800, its progress, the level review and its edit form (also at 768×1024), the preview and the history. The live set was unchanged. No overflow, no console errors.
+
+**Notes for next session:** the real prompts have not been run against the API; every test and playtest used fakes. `npm run generate:try` prints wrong choices for a generated level, and does not cover Add choices.
+
+**Kim checks:** run Add choices once on a real category, read the drafts and look at the cost in History before publishing.
+
+**How to try it:** `GENERATE_FAKE=1 ADMIN_PASSWORD_HASH='<hash>' npm run dev`, `/admin`, open a category with questions that have no wrong choices, Add choices.
+
 ## F202 — Wrong choices for the 60 starter sets (2026-12-26)
 **What changed:**
 - `server/starterChoices.json`: three wrong choices for each of the 900 starter questions, by question id.

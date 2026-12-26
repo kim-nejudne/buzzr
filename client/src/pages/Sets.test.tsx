@@ -81,12 +81,16 @@ function renderSets(state?: SetsLocationState) {
  * its level tile chosen first, then the row's actions for it (F139).
  */
 async function card(title: string) {
-  const radio = await waitFor(() => {
-    const level = screen.queryByRole('radio', { name: title });
-    if (level) return level;
-    screen.getByRole('listitem', { name: title });
-    return null;
-  });
+  // One look by role through 61 sets can take most of `waitFor`'s usual second on a busy machine.
+  const radio = await waitFor(
+    () => {
+      const level = screen.queryByRole('radio', { name: title });
+      if (level) return level;
+      screen.getByRole('listitem', { name: title });
+      return null;
+    },
+    { timeout: 4000 },
+  );
   if (!radio) return within(screen.getByRole('listitem', { name: title }));
   fireEvent.click(radio);
   return within(screen.getByRole('group', { name: title }));

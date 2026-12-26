@@ -651,12 +651,14 @@ export interface ReplaceBody {
 
 /**
  * Body of `PUT /api/admin/built-in-sets/:id/questions/:qid` (F114): one question of a draft edited
- * in the review list, or put back by Undo. Absent or blank notes remove them.
+ * in the review list, or put back by Undo. Absent or blank notes remove them. Absent wrong choices
+ * stay as they are, and an empty list removes them (F203).
  */
 export interface DraftQuestionBody {
   text: string;
   answer: string;
   hostNotes?: string;
+  wrongChoices?: string[];
 }
 
 /** A level the job has saved as a draft: `questions` of `count` wanted (fewer when short). */
@@ -673,10 +675,11 @@ export interface GenerateJob {
   id: string;
   /**
    * A new category (or more levels for one), one set's questions written again, or one question
-   * of a draft written again or added (F113).
+   * of a draft written again or added (F113), or wrong choices for a category's questions that
+   * have none (F203), whose levels count those questions.
    */
-  kind: 'generate' | 'regenerate' | 'replace';
-  /** The set a regenerate or replace writes into; null for a generate. */
+  kind: 'generate' | 'regenerate' | 'replace' | 'choices';
+  /** The set a regenerate or replace writes into; null for a generate or choices. */
   setId: string | null;
   category: string;
   /** The admin's guidance for the category ('' for none), so a failed job can be tried again. */
@@ -749,6 +752,8 @@ export interface AdminCategoryLevel {
   title: string;
   difficulty: Difficulty | null;
   questions: number;
+  /** How many of them **Add choices** would write wrong choices for (F203). */
+  needChoices: number;
   /**
    * The question count a generation asked for when it last wrote this set, while the server
    * remembers that job (F111); null otherwise. Fewer `questions` reads "13 of 15".
@@ -782,7 +787,7 @@ export interface AdminCategoriesResponse {
     /** Levels started today (UTC), against `dailyLimit`. */
     usedToday: number;
     dailyLimit: number;
-    /** The generate or regenerate queued or running now, if any; one runs at a time. */
+    /** The generate, regenerate or choices job queued or running now, if any; one at a time. */
     running: GenerateJob | null;
     /** Replacements and additions started today (UTC), apart from the levels (F113). */
     replacements: { usedToday: number; dailyLimit: number };

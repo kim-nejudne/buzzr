@@ -501,14 +501,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F202 Wrong choices for the 60 starter sets
 
-- [ ] F203 Multiple choice: Add choices in admin
-  - Spec: Proposed spec changes, Multiple choice (Admin)
-  - Depends: F199, F202
-  - Done when:
-    - A category's **Add choices** has Claude write three wrong choices for each question that has none, and check them. The result is a draft to review; nothing goes live by itself.
-    - New categories and regenerated questions come with wrong choices.
-    - The level review shows and edits the choices. The cost is in the history like any job's.
-  - Tests: generator and route tests with the fake client; admin page tests.
+- [x] F203 Multiple choice: Add choices in admin
 
 ## M36 — Free play
 

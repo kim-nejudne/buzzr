@@ -1145,6 +1145,21 @@ describe('built-in set admin (F106)', () => {
       expect(builtIns.read().drafts.a!.questions[1]).not.toHaveProperty('hostNotes');
     });
 
+    it('PUT changes wrong choices when they are sent, clears them with [], and else keeps them (F203)', async () => {
+      await seedDraft();
+      const { base, cookie } = await signedIn();
+      const put = async (extra: object) => {
+        const res = await putQuestion(base, cookie, 'q1', { text: 'T', answer: 'A', ...extra });
+        return [res.status, builtIns.read().drafts.a!.questions[0]!.wrongChoices];
+      };
+      expect(await put({ wrongChoices: [' B ', 'C'] })).toEqual([200, ['B', 'C']]);
+      expect(await put({})).toEqual([200, ['B', 'C']]);
+      expect(await put({ wrongChoices: ['B', 'C', 'D', 'E'] })).toEqual([400, ['B', 'C']]);
+      expect(await put({ wrongChoices: [' '] })).toEqual([400, ['B', 'C']]);
+      expect(await put({ wrongChoices: [] })).toEqual([200, undefined]);
+      expect(builtIns.read().drafts.a!.questions[0]).not.toHaveProperty('wrongChoices');
+    });
+
     it('PUT edits the draft as it is now, so a question changed meanwhile keeps that change', async () => {
       await seedDraft();
       const { base, cookie } = await signedIn();

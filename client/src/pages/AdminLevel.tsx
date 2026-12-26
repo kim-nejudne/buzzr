@@ -19,6 +19,7 @@ import type {
 import { ConfirmButton } from '../components/ConfirmButton.js';
 import { Icon } from '../components/Icon.js';
 import { QuestionPreview } from '../components/QuestionPreview.js';
+import { WrongChoicesField } from '../components/WrongChoicesField.js';
 import { loadDraft } from '../lib/adminBuiltIns.js';
 import {
   cancelJob,
@@ -55,6 +56,7 @@ import {
   stepCard,
   type ReviewAction,
 } from '../lib/reviewKeys.js';
+import { questionErrors, WRONG_CHOICE_BLANK, type QuestionErrors } from '../lib/setEditor.js';
 import { reviewWarnings, warningCount, type ReviewLevel } from '../lib/reviewWarnings.js';
 import { useDesktopLayout } from '../lib/useMediaQuery.js';
 import { usePointerFine } from '../lib/usePointerFine.js';
@@ -83,11 +85,15 @@ const MISSES_SHOWN = 3;
 /** Whether Replace and Add can start a job: yes, not today (the cap), or never (no API key). */
 type CanReplace = 'yes' | 'limit' | 'off';
 
-/** Undo's body: the old question's text, answer and notes, through the per-question PUT. */
+/** Undo's body: the old question's text, answer, notes and choices, through the per-question PUT. */
 function undoBody(old: Question): DraftQuestionBody {
-  return old.hostNotes
-    ? { text: old.text, answer: old.answer, hostNotes: old.hostNotes }
-    : { text: old.text, answer: old.answer };
+  return {
+    text: old.text,
+    answer: old.answer,
+    ...(old.hostNotes ? { hostNotes: old.hostNotes } : {}),
+    // Sent even when there were none, or the new question's would stay (F203).
+    wrongChoices: old.wrongChoices ?? [],
+  };
 }
 
 /** The level's name in "Mark <level> reviewed": its difficulty, or the set's title without one. */
@@ -95,12 +101,29 @@ function levelName(set: QuestionSet): string {
   return set.difficulty ? DIFFICULTY_LABELS[set.difficulty] : set.title.trim() || 'Untitled set';
 }
 
-type Fields = { text: string; answer: string; hostNotes: string };
-type FieldErrors = Partial<Record<keyof Fields, string>>;
+type Fields = { text: string; answer: string; hostNotes: string; wrongChoices: string[] };
+type FieldErrors = Partial<Record<'text' | 'answer' | 'hostNotes', string>>;
+
+/** The question as the open form has it, for its choices' field and their errors. */
+const asEdited = (question: Question, { answer, wrongChoices }: Fields): Question => ({
+  ...question,
+  answer,
+  wrongChoices,
+});
+
+/** The first problem of each wrong choice, shown as it is typed; a blank one is just not saved. */
+function choiceErrors(question: Question, fields: Fields): QuestionErrors {
+  return Object.fromEntries(
+    Object.entries(questionErrors(asEdited(question, fields))).filter(
+      ([field, error]) => field.startsWith('wrongChoice') && error !== WRONG_CHOICE_BLANK,
+    ),
+  );
+}
 
 /**
  * The edited fields checked by the shared question schema, as the server will check them on
- * Publish: the body to send, or each field's first problem.
+ * Publish: the body to send, or each field's first problem. Wrong choices are sent only when they
+ * changed; their own problems are already on the form.
  */
 export function checkEdit(
   question: Question,
@@ -112,10 +135,25 @@ export function checkEdit(
     text: fields.text,
     answer: fields.answer,
     hostNotes: notes || undefined,
+    // Checked apart: the schema would drop a repeat without a word.
+    wrongChoices: undefined,
   });
   if (parsed.success) {
+    if (Object.keys(choiceErrors(question, fields)).length > 0) return { ok: false, errors: {} };
     const { text, answer, hostNotes } = parsed.data;
-    return { ok: true, body: hostNotes ? { text, answer, hostNotes } : { text, answer } };
+    const wrongChoices = fields.wrongChoices.map((c) => c.trim()).filter(Boolean);
+    const changed =
+      question.mode !== 'typed' &&
+      JSON.stringify(wrongChoices) !== JSON.stringify(question.wrongChoices ?? []);
+    return {
+      ok: true,
+      body: {
+        text,
+        answer,
+        ...(hostNotes ? { hostNotes } : {}),
+        ...(changed ? { wrongChoices } : {}),
+      },
+    };
   }
   const errors: FieldErrors = {};
   for (const issue of parsed.error.issues) {
@@ -398,6 +436,7 @@ function QuestionCard({
       text: question.text,
       answer: question.answer,
       hostNotes: question.hostNotes ?? '',
+      wrongChoices: question.wrongChoices ?? [],
     });
     setErrors({});
     setError(null);
@@ -533,6 +572,24 @@ function QuestionCard({
                 <dd className="whitespace-pre-wrap text-muted">{question.hostNotes}</dd>
               </div>
             )}
+            {question.mode !== 'typed' && (
+              <div>
+                <dt className={LABEL}>Wrong choices</dt>
+                {question.wrongChoices?.length ? (
+                  <dd>
+                    <ul className="grid gap-x-4 sm:grid-cols-3">
+                      {question.wrongChoices.map((choice) => (
+                        <li key={choice} className="min-w-0 break-words">
+                          {choice}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                ) : (
+                  <dd className="text-muted">None</dd>
+                )}
+              </div>
+            )}
           </dl>
         ) : (
           <form
@@ -582,6 +639,14 @@ function QuestionCard({
               error={errors.hostNotes}
               onChange={(hostNotes) => setFields({ ...fields, hostNotes })}
             />
+            {question.mode !== 'typed' && (
+              <WrongChoicesField
+                id={base}
+                question={asEdited(question, fields)}
+                errors={choiceErrors(question, fields)}
+                onChange={({ wrongChoices = [] }) => setFields({ ...fields, wrongChoices })}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="submit"

@@ -15,6 +15,7 @@ import {
   regenerateSet,
   setCategoryEmoji,
   setCategoryHidden,
+  startChoices,
 } from '../lib/adminCategories.js';
 import {
   countText,
@@ -23,13 +24,14 @@ import {
   jobProgress,
   levelName,
   publishedText,
+  questionsText,
   rowName,
   rowsOf,
   runningJob,
   type LevelStatus,
   type Row,
 } from '../lib/adminCategoryView.js';
-import { blockedBy } from '../lib/generationJob.js';
+import { blockedBy, runningText } from '../lib/generationJob.js';
 import { useJobPolling } from '../lib/useJobPolling.js';
 import {
   BADGE,
@@ -137,6 +139,7 @@ interface CategoryPageProps {
 
 /**
  * The category's page (F120): its emoji before its name (F130), every level with Regenerate,
+ * **Add choices** while a question has no wrong choices (F203),
  * **Publish <name>** while it has drafts (once each is reviewed), **Hide from hosts** or **Show to
  * hosts** (F126), and **Delete** last. A running generation of it shows its progress, followed
  * every 2 s, and the page reads the category again when it ends.
@@ -180,10 +183,11 @@ function CategoryPage({ category, generation, onChanged }: CategoryPageProps) {
     }, failed);
   }
 
-  function regenerate(setId: string) {
+  /** Starts a job and goes to its progress. */
+  function start(request: Promise<string>) {
     setWorking(true);
     setError(null);
-    regenerateSet(setId).then(
+    request.then(
       (jobId) => void navigate(generateRoute(jobId)),
       (err: unknown) => {
         setWorking(false);
@@ -208,6 +212,7 @@ function CategoryPage({ category, generation, onChanged }: CategoryPageProps) {
   }
 
   const sets = category.levels.length;
+  const needChoices = category.levels.reduce((sum, l) => sum + l.needChoices, 0);
 
   return (
     <>
@@ -228,7 +233,7 @@ function CategoryPage({ category, generation, onChanged }: CategoryPageProps) {
       {running && shown && (
         <p className={`${CARD} flex flex-col gap-1 border-2 border-edge p-4 text-lg`}>
           <Link to={generateRoute(running.id)} className={`${LINK} font-semibold text-ink`}>
-            Generating {category.name}
+            {runningText(running)}
           </Link>
           <span className="text-muted">
             {jobProgress(shown)}
@@ -237,9 +242,7 @@ function CategoryPage({ category, generation, onChanged }: CategoryPageProps) {
         </p>
       )}
       {followed && !running && (
-        <p className="text-muted">
-          Generating {followed.category}. Regenerate waits until it is done.
-        </p>
+        <p className="text-muted">{runningText(followed)}. Regenerate waits until it is done.</p>
       )}
       {rows.length > 0 && (
         <ul aria-label="Levels" className={RULED}>
@@ -249,10 +252,24 @@ function CategoryPage({ category, generation, onChanged }: CategoryPageProps) {
               category={category.name}
               row={row}
               regenerateOff={regenerateOff}
-              onRegenerate={regenerate}
+              onRegenerate={(setId) => start(regenerateSet(setId))}
             />
           ))}
         </ul>
+      )}
+      {needChoices > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="mr-auto text-lg">
+            {questionsText(needChoices)} {needChoices === 1 ? 'has' : 'have'} no wrong choices.
+          </p>
+          <ConfirmButton
+            label="Add choices"
+            confirmLabel="Write them"
+            onConfirm={() => start(startChoices(category.name))}
+            disabled={regenerateOff}
+            className={BUTTON_SMALL}
+          />
+        </div>
       )}
       {category.job?.state === 'failed' && category.job.error && (
         <p className="text-stop">{category.job.error}</p>

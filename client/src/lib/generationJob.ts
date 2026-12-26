@@ -13,7 +13,7 @@ import type {
 export const GENERATION_OFF_TEXT = 'Generation is not set up';
 export const DAILY_LIMIT_TEXT = 'Daily limit reached';
 
-export const STAGE_TEXT: Record<GenerateJobState, string> = {
+const STAGE_TEXT: Record<GenerateJobState, string> = {
   queued: 'Waiting to start',
   writing: 'Writing the questions',
   checking: 'Checking the facts',
@@ -22,6 +22,20 @@ export const STAGE_TEXT: Record<GenerateJobState, string> = {
   failed: 'Failed',
   cancelled: 'Cancelled',
 };
+
+const CHOICES_STAGE_TEXT: Partial<Record<GenerateJobState, string>> = {
+  writing: 'Writing wrong choices',
+  checking: 'Checking the choices',
+  'topping up': 'Writing the missing ones again',
+};
+
+/** What the job is doing, in words. */
+export const stageText = (job: GenerateJob): string =>
+  (job.kind === 'choices' && CHOICES_STAGE_TEXT[job.state]) || STAGE_TEXT[job.state];
+
+/** A running job in one line: "Generating Rivers", or "Adding choices to Rivers" (F203). */
+export const runningText = (job: GenerateJob): string =>
+  `${job.kind === 'choices' ? 'Adding choices to' : 'Generating'} ${job.category}`;
 
 /** Done, failed or cancelled: the job will not change again. */
 export const ended = (job: GenerateJob): boolean =>

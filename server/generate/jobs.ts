@@ -1,6 +1,7 @@
 // Generation jobs (F110, F113). A generate or regenerate writes one or more levels of a category
 // through the generator and saves each finished level as an admin-only draft. A replace writes one
-// question and swaps it into a draft, or adds it. Jobs and the day's counts live in memory: a
+// question and swaps it into a draft, or adds it. A choices job writes wrong choices for a category's
+// questions that have none, into drafts (F203). Jobs and the day's counts live in memory: a
 // restart forgets them, and nothing is saved until it is finished, so nothing partial is kept.
 // One job runs at a time. A generate or regenerate starts only when nothing else is queued or
 // running; replaces wait their turn in a FIFO queue, behind a running generation too. At most
@@ -18,6 +19,7 @@ import {
 } from '../../shared/constants.js';
 import { emojiSchema } from '../../shared/schemas.js';
 import type {
+  Difficulty,
   GenerateJob,
   GenerateLevelBody,
   GeneratedLevel,
@@ -26,12 +28,24 @@ import type {
 } from '../../shared/types.js';
 import type { BuiltInStore } from '../builtInStore.js';
 import type { StreamingClient } from './anthropic.js';
-import { createChecker, createWriter } from './anthropic.js';
+import {
+  createChecker,
+  createChoiceChecker,
+  createChoiceWriter,
+  createWriter,
+} from './anthropic.js';
+import {
+  addChoices as writeChoices,
+  type ChoicesRequest,
+  type ChoicesResult,
+} from './addChoices.js';
 import {
   categoryEmojiOf,
   categoryKey,
   categoryName,
   categoryQuestionTexts,
+  needsChoices,
+  setsInCategory,
   uniqueTitle,
 } from './categories.js';
 import {
@@ -61,9 +75,26 @@ export function anthropicGenerator(client: StreamingClient): GenerateLevelFn {
     generateLevel(request, { writer, checker, onStage, ...(signal ? { signal } : {}) });
 }
 
+/** Wrong choices for one set's questions, reporting its stage as it goes (F203). */
+export type AddChoicesFn = (
+  request: ChoicesRequest,
+  onStage: (stage: LevelStage) => void,
+  signal?: AbortSignal,
+) => Promise<ChoicesResult>;
+
+/** The real one: the same models write and check. */
+export function anthropicChoices(client: StreamingClient): AddChoicesFn {
+  const writer = createChoiceWriter(client);
+  const checker = createChoiceChecker(client);
+  return (request, onStage, signal) =>
+    writeChoices(request, { writer, checker, onStage, ...(signal ? { signal } : {}) });
+}
+
 export interface JobRunnerOptions {
   /** Null when the server has no `BUZZR_ANTHROPIC_API_KEY`: generation is off. */
   generate: GenerateLevelFn | null;
+  /** Null, as when left out: **Add choices** is off. */
+  addChoices?: AddChoicesFn | null;
   store: BuiltInStore;
   clock: () => number;
   /** `GENERATE_DAILY_LIMIT`: levels that may start per UTC day. */
@@ -83,6 +114,8 @@ export interface JobRunnerOptions {
 export type JobRequest =
   | { kind: 'generate'; category: string; guidance: string; levels: GenerateLevelBody[] }
   | { kind: 'regenerate'; setId: string }
+  /** Wrong choices for every question of the category that has none (F203). */
+  | { kind: 'choices'; category: string }
   /** One question of a draft written again, or (`questionId` null) one more added (F113). */
   | { kind: 'replace'; setId: string; questionId: string | null; note: string };
 
@@ -129,6 +162,8 @@ export const GENERATION_OFF_ERROR =
 export const GENERATION_BUSY_ERROR = 'A generation is already running. Wait for it to finish.';
 export const REPLACES_BUSY_ERROR =
   'Questions are being replaced. Wait for them to finish, or cancel them.';
+const NO_CATEGORY_ERROR = 'There is no category with that name.';
+export const HAS_CHOICES_ERROR = 'Every question in this category has wrong choices already.';
 const NO_SET_ERROR = 'There is no built-in set with that id.';
 const NO_DRAFT_ERROR = 'There is no draft with that id.';
 const NO_QUESTION_ERROR = 'The draft has no question with that id.';
@@ -172,6 +207,7 @@ type Plan =
       guidance: string;
       levels: GenerateLevelBody[];
     }
+  | { kind: 'choices'; category: string; levels: GenerateLevelBody[] }
   | {
       kind: 'regenerate';
       setId: string;
@@ -187,6 +223,9 @@ type Plan =
       levels: [GenerateLevelBody];
     };
 
+/** A plan that writes whole levels of questions. */
+type LevelsPlan = Extract<Plan, { kind: 'generate' | 'regenerate' }>;
+
 /** A job and what the runner needs to run or cancel it. */
 interface Entry {
   job: GenerateJob;
@@ -201,6 +240,7 @@ function draftOf(drafts: Record<string, QuestionSet>, id: string): QuestionSet |
 
 export function createJobRunner({
   generate,
+  addChoices = null,
   store,
   clock,
   dailyLimit,
@@ -253,6 +293,12 @@ export function createJobRunner({
    */
   const guidance = new Map<string, string>();
 
+  /** The category's sets of one difficulty with a question to write choices for, as now saved. */
+  const setsNeedingChoices = (key: string, difficulty: Difficulty): QuestionSet[] =>
+    setsInCategory(store.read(), key)
+      .map(({ set }) => set)
+      .filter((set) => set.difficulty === difficulty && set.questions.some(needsChoices));
+
   /** The plan for a request, or why it cannot run. */
   function plan(request: JobRequest): Plan | Extract<StartResult, { ok: false }> {
     const data = store.read();
@@ -263,6 +309,20 @@ export function createJobRunner({
       // More levels for an existing category keep its spelling.
       const category = categoryName(data, categoryKey(request.category)) ?? request.category.trim();
       return { kind: 'generate', category, guidance: request.guidance, levels };
+    }
+    if (request.kind === 'choices') {
+      const key = categoryKey(request.category);
+      const category = categoryName(data, key);
+      if (category === null) return { ok: false, status: 404, error: NO_CATEGORY_ERROR };
+      const levels = DIFFICULTIES.flatMap((difficulty) => {
+        const count = setsNeedingChoices(key, difficulty).reduce(
+          (sum, set) => sum + set.questions.filter(needsChoices).length,
+          0,
+        );
+        return count > 0 ? [{ difficulty, count }] : [];
+      });
+      if (levels.length === 0) return { ok: false, status: 409, error: HAS_CHOICES_ERROR };
+      return { kind: 'choices', category, levels };
     }
     const draft = draftOf(data.drafts, request.setId);
     if (request.kind === 'replace') {
@@ -324,13 +384,14 @@ export function createJobRunner({
       text: q.text,
       answer: q.answer,
       ...(q.hostNotes ? { hostNotes: q.hostNotes } : {}),
+      ...(q.wrongChoices ? { wrongChoices: q.wrongChoices } : {}),
       points,
     };
   }
 
   /** Saves a finished level as a new draft, or as the regenerated set's draft. */
   async function save(
-    p: Exclude<Plan, { kind: 'replace' }>,
+    p: LevelsPlan,
     level: GenerateLevelBody,
     result: LevelResult,
   ): Promise<GeneratedLevel> {
@@ -401,18 +462,21 @@ export function createJobRunner({
     }
   }
 
-  /** One level through the generator, stopping on a cancel; the usage goes on the job. */
-  async function write(entry: Entry, request: LevelRequest): Promise<LevelResult> {
+  /** One level through the generator. */
+  const write = (entry: Entry, request: LevelRequest): Promise<LevelResult> =>
+    follow(entry, (onStage, signal) => generate!(request, onStage, signal));
+
+  /** Runs a call to the models, stopping on a cancel; the usage goes on the job. */
+  async function follow<T extends { usage: LevelResult['usage'] }>(
+    entry: Entry,
+    call: (onStage: (stage: LevelStage) => void, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     const { job, controller } = entry;
-    let result: LevelResult;
+    let result: T;
     try {
-      result = await generate!(
-        request,
-        (stage) => {
-          job.state = stage;
-        },
-        controller.signal,
-      );
+      result = await call((stage) => {
+        job.state = stage;
+      }, controller.signal);
     } catch (err) {
       if (err instanceof GenerationError) {
         job.usage = addUsage(job.usage, err.usage);
@@ -427,7 +491,90 @@ export function createJobRunner({
     return result;
   }
 
-  async function runLevels(entry: Entry, p: Exclude<Plan, { kind: 'replace' }>): Promise<void> {
+  /**
+   * Puts the written choices into the set's draft, or a new draft of a live set, and asks for its
+   * review. Only a question still as it was asked about, and still with none, gets them. How many did.
+   */
+  async function saveChoices(asked: QuestionSet, choices: Map<string, string[]>): Promise<number> {
+    const now = clock();
+    const before = new Map(asked.questions.map((q) => [q.id, q]));
+    let added = 0;
+    try {
+      await store.update((data) => {
+        const base = draftOf(data.drafts, asked.id) ?? data.sets.find((set) => set.id === asked.id);
+        if (!base) return data;
+        const questions = base.questions.map((q) => {
+          const wrongChoices = choices.get(q.id);
+          const was = before.get(q.id);
+          if (!wrongChoices || !was || !needsChoices(q)) return q;
+          if (q.text !== was.text || q.answer !== was.answer) return q;
+          added++;
+          return { ...q, wrongChoices };
+        });
+        if (added === 0) return data;
+        return {
+          ...data,
+          drafts: { ...data.drafts, [base.id]: { ...base, questions, updatedAt: now } },
+          unreviewed: [...data.unreviewed.filter((id) => id !== base.id), base.id],
+        };
+      });
+    } catch {
+      throw new JobFailure(SAVE_FAILED_ERROR);
+    }
+    return added;
+  }
+
+  async function runChoices(entry: Entry, p: Extract<Plan, { kind: 'choices' }>): Promise<void> {
+    const { job, controller } = entry;
+    const key = categoryKey(p.category);
+    for (const level of p.levels) {
+      if (controller.signal.aborted) throw new JobCancelled();
+      job.currentLevel = level.difficulty;
+      job.state = 'writing';
+      usedToday();
+      used++;
+      // Usually one set; a category may have two of a level.
+      const sets = setsNeedingChoices(key, level.difficulty);
+      let added = 0;
+      for (const set of sets) {
+        const { choices } = await follow(entry, (onStage, signal) =>
+          addChoices!(
+            {
+              category: p.category,
+              difficulty: level.difficulty,
+              questions: set.questions
+                .filter(needsChoices)
+                .map(({ id, text, answer, hostNotes }) => ({
+                  id,
+                  text,
+                  answer,
+                  ...(hostNotes ? { hostNotes } : {}),
+                })),
+            },
+            onStage,
+            signal,
+          ),
+        );
+        added += await saveChoices(set, choices);
+      }
+      if (added === 0) {
+        throw new JobFailure(
+          `No ${DIFFICULTY_LABELS[level.difficulty]} question got wrong choices. Try again.`,
+        );
+      }
+      const finished: GeneratedLevel = {
+        difficulty: level.difficulty,
+        setId: sets[0]!.id,
+        title: sets[0]!.title,
+        questions: added,
+        count: level.count,
+      };
+      job.finished.push(finished);
+      if (added < level.count) job.short.push(finished);
+    }
+  }
+
+  async function runLevels(entry: Entry, p: LevelsPlan): Promise<void> {
     const { job, controller } = entry;
     const key = categoryKey(p.category);
     const written: string[] = [];
@@ -533,6 +680,7 @@ export function createJobRunner({
     try {
       if (entry.controller.signal.aborted) throw new JobCancelled();
       if (p.kind === 'replace') await runReplace(entry, p);
+      else if (p.kind === 'choices') await runChoices(entry, p);
       else await runLevels(entry, p);
       job.state = 'done';
     } catch (err) {
@@ -637,12 +785,16 @@ export function createJobRunner({
       const out = new Map<string, number>();
       // Jobs are kept oldest first, so a later job's count writes over an earlier one's.
       for (const { job } of entries.values()) {
+        // A choices job counts the questions it wrote for, not the set's.
+        if (job.kind === 'choices') continue;
         for (const level of job.finished) out.set(level.setId, level.count);
       }
       return out;
     },
     start(request) {
-      if (generate === null) return { ok: false, status: 503, error: GENERATION_OFF_ERROR };
+      if (generate === null || (request.kind === 'choices' && addChoices === null)) {
+        return { ok: false, status: 503, error: GENERATION_OFF_ERROR };
+      }
       if (request.kind !== 'replace') {
         if (isGeneration(current)) return { ok: false, status: 409, error: GENERATION_BUSY_ERROR };
         if (current !== null || queue.length > 0) {
@@ -657,7 +809,7 @@ export function createJobRunner({
       const job: GenerateJob = {
         id: newId(),
         kind: p.kind,
-        setId: p.kind === 'generate' ? null : p.setId,
+        setId: p.kind === 'generate' || p.kind === 'choices' ? null : p.setId,
         category: p.category,
         guidance:
           request.kind === 'generate'

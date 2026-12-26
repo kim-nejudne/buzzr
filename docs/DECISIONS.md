@@ -959,3 +959,8 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F202 | The wrong choices are one server file, not part of the starter sets | The phones download the starter sets and never need the choices |
 | 2026-12-26 | F202 | A starter question counts as unedited when its id, text and answer match; new notes or points do not matter | Only the text and the answer decide whether a wrong choice is still wrong |
 | 2026-12-26 | F202 | Removing all of a starter question's wrong choices in admin lasts until the next start | "Has none" is the only mark there is, and nobody needs a starter without them. Edit them to keep a change |
+| 2026-12-26 | F203 | Add choices works on a whole category, one job for all its levels | One tap fills everything, and it uses the same queue, progress page and history as a generation |
+| 2026-12-26 | F203 | Each level it writes for counts as one level against `GENERATE_DAILY_LIMIT` | It spends money like any generation, so the same cap holds it |
+| 2026-12-26 | F203 | A question that still has no good choices after three rounds is left without them, and the level is reported short | It plays as a normal question, which is better than a doubtful choice |
+| 2026-12-26 | F203 | Sets without a difficulty are not offered Add choices | Regenerate has the same limit: the prompts need a level |
+| 2026-12-26 | F203 | The per-question PUT keeps the wrong choices when they are not sent, and an empty list removes them | An older open page cannot wipe them, and Undo can still put back a question that had none |

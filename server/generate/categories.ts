@@ -7,6 +7,7 @@ import type {
   AdminCategory,
   AdminCategoryLevel,
   Difficulty,
+  Question,
   QuestionSet,
 } from '../../shared/types.js';
 import type { BuiltInData } from '../builtInStore.js';
@@ -55,6 +56,13 @@ export function setsInCategory(data: BuiltInData, key: string): CategorySet[] {
         DIFFICULTY_ORDER.get(a.set.difficulty ?? null)! -
           DIFFICULTY_ORDER.get(b.set.difficulty ?? null)! || a.set.title.localeCompare(b.set.title),
     );
+}
+
+/** A written buzz question with no wrong choices, which **Add choices** would fill (F203). */
+export function needsChoices(q: Question): boolean {
+  return (
+    q.mode !== 'typed' && !q.wrongChoices?.length && q.text.trim() !== '' && q.answer.trim() !== ''
+  );
 }
 
 /** The category's name as the first of its sets spells it, or null when no set has it. */
@@ -119,6 +127,8 @@ export function listCategories(data: BuiltInData): ListedCategory[] {
           title: s.title,
           difficulty: s.difficulty ?? null,
           questions: s.questions.length,
+          // As with Regenerate, only a set with a difficulty can be written for.
+          needChoices: s.difficulty ? s.questions.filter(needsChoices).length : 0,
           status: st,
           // Only a draft can wait for review; a live set has nothing to review (F114).
           reviewed: !data.unreviewed.includes(s.id),

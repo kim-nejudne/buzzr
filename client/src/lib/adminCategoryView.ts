@@ -10,7 +10,7 @@ import type {
   GenerateJob,
 } from '../../../shared/types.js';
 import { categoryKey } from './adminCategories.js';
-import { cost, ended, levelText, STAGE_TEXT } from './generationJob.js';
+import { cost, ended, levelText, stageText } from './generationJob.js';
 
 export type LevelStatus = AdminCategoryLevel['status'] | 'generating' | 'failed';
 
@@ -90,7 +90,7 @@ export function publishedText(name: string, published: number): string {
 /** "Writing the questions (Medium, level 2 of 3) · $0.04 so far": two items on the dot (F160). */
 export function jobProgress(job: GenerateJob): string {
   const level = levelText(job);
-  const stage = level ? `${STAGE_TEXT[job.state]} (${level})` : STAGE_TEXT[job.state];
+  const stage = level ? `${stageText(job)} (${level})` : stageText(job);
   return `${stage} · ${cost(job.usage.costUsd)} so far`;
 }
 

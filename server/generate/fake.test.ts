@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyUsage } from './pricing.js';
 import type { LevelRequest, LevelStage } from './generator.js';
 import { GenerationCancelled, GenerationError } from './generator.js';
-import { fakeGenerator, generatorFor } from './fake.js';
+import { fakeChoices, fakeGenerator, generatorFor } from './fake.js';
 import type { GenerateLevelFn } from './jobs.js';
 
 const request = (overrides: Partial<LevelRequest> = {}): LevelRequest => ({
@@ -34,7 +34,11 @@ describe('fakeGenerator (GENERATE_FAKE=1)', () => {
     expect(waits).toEqual([7, 7]);
     expect(level.short).toBe(false);
     expect(level.questions).toHaveLength(5);
-    expect(level.questions[0]).toEqual({ text: 'Moons Easy question 1?', answer: 'Answer 1' });
+    expect(level.questions[0]).toEqual({
+      text: 'Moons Easy question 1?',
+      answer: 'Answer 1',
+      wrongChoices: ['Wrong 1A', 'Wrong 1B', 'Wrong 1C'],
+    });
     expect(level.usage.costUsd).toBeGreaterThan(0);
   });
 
@@ -58,7 +62,7 @@ describe('fakeGenerator (GENERATE_FAKE=1)', () => {
     // Question 3 was replaced by 6 earlier, so the level holds 1, 2, 6, 4, 5.
     const avoid = [1, 2, 6, 4, 5].map((n) => `Moons Easy question ${n}?`);
     const level = await run(request({ count: 1, avoid })).result;
-    expect(level.questions).toEqual([{ text: 'Moons Easy question 7?', answer: 'Answer 7' }]);
+    expect(level.questions).toMatchObject([{ text: 'Moons Easy question 7?', answer: 'Answer 7' }]);
   });
 
   it('stops after the step it is in once cancelled (F113)', async () => {
@@ -80,6 +84,27 @@ describe('fakeGenerator (GENERATE_FAKE=1)', () => {
     await expect(run(request({ category: 'Will FAIL' })).result).rejects.toBeInstanceOf(
       GenerationError,
     );
+  });
+});
+
+describe('fakeChoices (F203)', () => {
+  const ask = (category: string) => {
+    const stages: LevelStage[] = [];
+    const questions = ['q1', 'q2', 'q3'].map((id) => ({ id, text: `${id}?`, answer: id }));
+    const add = fakeChoices({ stepMs: 1, wait: () => Promise.resolve() });
+    return {
+      stages,
+      result: add({ category, difficulty: 'easy', questions }, (s) => stages.push(s)),
+    };
+  };
+
+  it('gives each question three, two questions short for "short", and fails for "fail"', async () => {
+    const { result, stages } = ask('Moons');
+    expect([...(await result).choices.keys()]).toEqual(['q1', 'q2', 'q3']);
+    expect((await result).choices.get('q2')).toEqual(['Wrong 2A', 'Wrong 2B', 'Wrong 2C']);
+    expect(stages).toEqual(['writing', 'checking']);
+    expect((await ask('Short Moons').result).choices.size).toBe(1);
+    await expect(ask('Fail').result).rejects.toBeInstanceOf(GenerationError);
   });
 });
 

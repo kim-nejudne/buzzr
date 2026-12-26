@@ -10,7 +10,7 @@ import { categoryRoute, loadCategories } from '../lib/adminCategories.js';
 import { jobProgress, listOrder } from '../lib/adminCategoryView.js';
 import { needsReview, overviewCounts } from '../lib/adminFilters.js';
 import { loadHistory } from '../lib/adminHistory.js';
-import { cost, GENERATION_OFF_TEXT } from '../lib/generationJob.js';
+import { cost, GENERATION_OFF_TEXT, runningText } from '../lib/generationJob.js';
 import { useJobPolling } from '../lib/useJobPolling.js';
 import { BUTTON_SMALL, FIGURE, FIGURE_SMALL, HEADING, LINK, RULED } from '../lib/ui.js';
 
@@ -144,7 +144,7 @@ export function AdminOverview() {
               to={`/admin/generate?job=${encodeURIComponent(job.id)}`}
               className={`${LINK} font-semibold text-ink`}
             >
-              Generating {job.category}
+              {runningText(job)}
             </Link>
             <span className="block text-muted">{jobProgress(job)}</span>
           </p>

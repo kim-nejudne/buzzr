@@ -60,6 +60,15 @@ export async function regenerateSet(setId: string): Promise<string> {
   return ((await response.json()) as GenerateStartResponse).jobId;
 }
 
+/** `POST /api/admin/categories/:name/choices` (F203): the new job's id. */
+export async function startChoices(name: string): Promise<string> {
+  const response = await checked(
+    await adminWrite('POST', `${categoryPath(name)}/choices`, {}),
+    'Could not start adding choices',
+  );
+  return ((await response.json()) as GenerateStartResponse).jobId;
+}
+
 /** The server does not know the job: a wrong `?job=`, or it restarted and forgot it (F115). */
 export class JobGoneError extends Error {}
 
@@ -173,7 +182,7 @@ const questionPath = (setId: string, questionId: string) =>
   `/built-in-sets/${encodeURIComponent(setId)}/questions/${encodeURIComponent(questionId)}`;
 
 /**
- * `PUT /api/admin/built-in-sets/:id/questions/:qid` (F114): one question's text, answer and notes,
+ * `PUT /api/admin/built-in-sets/:id/questions/:qid` (F114): one question's fields,
  * never the whole set, so a change the server made meanwhile survives. The draft as saved.
  */
 export async function saveQuestion(

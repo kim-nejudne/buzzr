@@ -15,14 +15,22 @@ import type {
   GenerateJob,
   GenerationHistoryEntry,
   HttpErrorBody,
+  Question,
   QuestionSet,
 } from '../shared/types.js';
 import { openBuiltInStore, type BuiltInStore } from './builtInStore.js';
 import { parseAdminPasswordHash } from './env.js';
+import type { ChoicesRequest } from './generate/addChoices.js';
 import { fakeGenerator as playtestGenerator } from './generate/fake.js';
 import { GenerationError, type LevelRequest, type LevelResult } from './generate/generator.js';
 import { HISTORY_FILE, type HistoryFs, openGenerationHistory } from './generate/history.js';
-import { createJobRunner, type GenerateLevelFn, type JobRunner } from './generate/jobs.js';
+import {
+  type AddChoicesFn,
+  createJobRunner,
+  type GenerateLevelFn,
+  HAS_CHOICES_ERROR,
+  type JobRunner,
+} from './generate/jobs.js';
 import { pricedUsage } from './generate/pricing.js';
 import { createApp } from './http.js';
 import { adminHashFor } from './test/admin.js';
@@ -138,6 +146,7 @@ afterEach(async () => {
 interface Setup {
   /** Null: the server has no key. */
   generate?: GenerateLevelFn | null;
+  addChoices?: AddChoicesFn;
   dailyLimit?: number;
   replaceDailyLimit?: number;
   /** The clock's start; T0 by default. */
@@ -151,6 +160,7 @@ interface Setup {
 /** The app with the store and a job runner, signed in. */
 async function signedIn({
   generate = fakeGenerator().generate,
+  addChoices,
   dailyLimit = 20,
   replaceDailyLimit,
   start = T0,
@@ -168,6 +178,7 @@ async function signedIn({
   });
   const jobs: JobRunner = createJobRunner({
     generate,
+    ...(addChoices ? { addChoices } : {}),
     store: builtIns,
     clock,
     dailyLimit,
@@ -224,6 +235,7 @@ async function signedIn({
     history: (query = '') => get(`/history${query}`),
     advance: (ms: number) => (now += ms),
     generate: (body: unknown) => send('POST', '/categories/generate', body),
+    choices: (name: string) => send('POST', `/categories/${encodeURIComponent(name)}/choices`),
     regenerate: (id: string) => send('POST', `/built-in-sets/${id}/regenerate`),
     replace: (setId: string, qid: string, body?: unknown) =>
       send('POST', `/built-in-sets/${setId}/questions/${qid}/replace`, body),
@@ -640,6 +652,200 @@ describe('POST /api/admin/built-in-sets/:id/regenerate', () => {
   });
 });
 
+describe('POST /api/admin/categories/:name/choices (F203)', () => {
+  const three = (id: string) => [`${id} x`, `${id} y`, `${id} z`];
+
+  /** Gives every question three choices unless `skip` names it; `during` runs while it writes. */
+  function fakeChoices({ skip = [] as string[], during = async () => {} } = {}) {
+    const calls: ChoicesRequest[] = [];
+    const addChoices: AddChoicesFn = async (request, onStage) => {
+      calls.push(structuredClone(request));
+      onStage('writing');
+      await during();
+      const kept = request.questions.filter((q) => !skip.includes(q.id));
+      return { choices: new Map(kept.map((q) => [q.id, three(q.id)])), usage: usage() };
+    };
+    return { addChoices, calls };
+  }
+
+  /** Easy live with one question of three to fill, a typed one and one done; Medium a draft. */
+  const seedRivers = () =>
+    builtIns.update((data) => ({
+      ...data,
+      sets: [
+        ...data.sets.filter((s) => s.id !== 'river1'),
+        live('river1', {
+          title: 'Rivers – Easy',
+          category: 'Rivers',
+          difficulty: 'easy',
+          questions: [
+            makeQuestion(1, { hostNotes: 'Also accept: A.' }),
+            makeQuestion(2, { wrongChoices: ['P', 'Q', 'R'] }),
+            makeQuestion(3, { mode: 'typed' }),
+          ],
+        }),
+      ],
+      drafts: {
+        river2: live('river2', { category: 'rivers', difficulty: 'medium' }),
+      },
+    }));
+
+  it('fills only the questions with none, as drafts to review, and leaves the live set alone', async () => {
+    await seedRivers();
+    const before = structuredClone(builtIns.read().sets);
+    const fake = fakeChoices();
+    const app = await signedIn({ addChoices: fake.addChoices });
+    const listed = async () =>
+      (await app.categories()).categories.find((c) => c.name === 'Rivers')!.levels;
+    expect((await listed()).map((l) => l.needChoices)).toEqual([1, 2]);
+
+    const id = await jobIdOf(await app.choices('RIVERS'));
+    await app.jobs.idle();
+    const job = await app.job(id);
+    expect(job).toMatchObject({ kind: 'choices', state: 'done', category: 'Rivers', setId: null });
+    expect(job.levels).toEqual([
+      { difficulty: 'easy', count: 1 },
+      { difficulty: 'medium', count: 2 },
+    ]);
+    expect(job.finished.map((l) => l.questions)).toEqual([1, 2]);
+    expect(job.short).toEqual([]);
+    expect(fake.calls[0]!.questions).toEqual([
+      {
+        id: 'q1',
+        text: before.find((s) => s.id === 'river1')!.questions[0]!.text,
+        answer: before.find((s) => s.id === 'river1')!.questions[0]!.answer,
+        hostNotes: 'Also accept: A.',
+      },
+    ]);
+
+    const { sets, drafts, unreviewed } = builtIns.read();
+    expect(sets).toEqual(before);
+    expect(drafts.river1!.questions.map((q) => q.wrongChoices)).toEqual([
+      three('q1'),
+      ['P', 'Q', 'R'],
+      undefined,
+    ]);
+    expect(drafts.river2!.questions.every((q) => q.wrongChoices?.length === 3)).toBe(true);
+    expect(unreviewed).toEqual(['river1', 'river2']);
+    // The set still has all its questions, so it is not "1 of 3".
+    expect((await listed()).map((l) => [l.needChoices, l.wanted])).toEqual([
+      [0, null],
+      [0, null],
+    ]);
+
+    // Each level counts against the day, and the history has the cost.
+    expect(app.jobs.usedToday()).toBe(2);
+    expect(await app.logged()).toMatchObject([
+      { kind: 'choices', category: 'Rivers', saved: 3, outcome: 'done' },
+    ]);
+    expect((await app.logged())[0]!.costUsd).toBeCloseTo(usage().costUsd * 2);
+    expect((await app.history()).status).toBe(200);
+    expect(((await (await app.history()).json()) as AdminHistoryResponse).entries).toHaveLength(1);
+
+    expect(await errorOf(await app.choices('Rivers'))).toBe(HAS_CHOICES_ERROR);
+  });
+
+  it('keeps an edit made while it writes, and gives an edited question no choices', async () => {
+    await seedRivers();
+    let level = 0;
+    const during = async () => {
+      if (++level !== 2) return;
+      await builtIns.update((data) => {
+        const draft = data.drafts.river2!;
+        const [first, second] = draft.questions as [Question, Question];
+        const questions = [{ ...first, answer: 'Edited' }, second];
+        return { ...data, drafts: { ...data.drafts, river2: { ...draft, questions } } };
+      });
+    };
+    const app = await signedIn({ addChoices: fakeChoices({ during }).addChoices });
+    const id = await jobIdOf(await app.choices('Rivers'));
+    await app.jobs.idle();
+    expect((await app.job(id)).short).toMatchObject([{ questions: 1, count: 2 }]);
+    const [first, second] = builtIns.read().drafts.river2!.questions;
+    expect(first).toMatchObject({ answer: 'Edited' });
+    expect(first).not.toHaveProperty('wrongChoices');
+    expect(second!.wrongChoices).toEqual(three('q2'));
+  });
+
+  it('reports a short level, fails one that got none, and keeps the level before it', async () => {
+    await seedRivers();
+    const short = await signedIn({ addChoices: fakeChoices({ skip: ['q2'] }).addChoices });
+    const job = await short.job(await jobIdOf(await short.choices('Rivers')));
+    await short.jobs.idle();
+    expect((await short.job(job.id)).short).toMatchObject([
+      { difficulty: 'medium', questions: 1, count: 2 },
+    ]);
+    // Only the one left is asked for now, and nothing comes back for it.
+    const id = await jobIdOf(await short.choices('Rivers'));
+    await short.jobs.idle();
+    expect(await short.job(id)).toMatchObject({
+      state: 'failed',
+      error: 'No Medium question got wrong choices. Try again.',
+      levels: [{ difficulty: 'medium', count: 1 }],
+    });
+    expect(builtIns.read().drafts.river1).toBeDefined();
+  });
+
+  it('writes for both sets when a category has two of a level', async () => {
+    await seedRivers();
+    await builtIns.update((data) => ({
+      ...data,
+      sets: [...data.sets, live('river4', { category: 'Rivers', difficulty: 'easy' })],
+    }));
+    const fake = fakeChoices();
+    const app = await signedIn({ addChoices: fake.addChoices });
+    const id = await jobIdOf(await app.choices('Rivers'));
+    await app.jobs.idle();
+    expect((await app.job(id)).finished[0]).toMatchObject({ difficulty: 'easy', questions: 3 });
+    expect(fake.calls.map((c) => c.questions.length).sort()).toEqual([1, 2, 2]);
+  });
+
+  it('a cancel saves nothing more', async () => {
+    await seedRivers();
+    const gate = deferred();
+    const app = await signedIn({
+      addChoices: fakeChoices({ during: () => gate.promise }).addChoices,
+    });
+    const id = await jobIdOf(await app.choices('Rivers'));
+    // One job at a time, and the category cannot be published under it.
+    expect((await app.regenerate('cap1')).status).toBe(409);
+    expect((await app.send('POST', '/categories/Rivers/publish')).status).toBe(409);
+    await app.cancel(id);
+    gate.resolve();
+    await app.jobs.idle();
+    expect((await app.job(id)).state).toBe('cancelled');
+    expect(builtIns.read().drafts).not.toHaveProperty('river1');
+  });
+
+  it('answers 404 for an unknown category, 429 over the cap and 503 without a key', async () => {
+    await seedRivers();
+    const capped = await signedIn({ addChoices: fakeChoices().addChoices, dailyLimit: 1 });
+    expect((await capped.choices('Oceans')).status).toBe(404);
+    expect((await capped.choices('Rivers')).status).toBe(429);
+    await new Promise((resolve) => server!.close(resolve));
+    const off = await signedIn({ generate: null });
+    expect(await errorOf(await off.choices('Rivers'))).toMatch(/BUZZR_ANTHROPIC_API_KEY/);
+  });
+
+  it('a generated and a replaced question come with the choices they were written with', async () => {
+    const fake = fakeGenerator();
+    const withChoices = (text: string) => () => ({
+      questions: [{ text, answer: 'A', wrongChoices: three(text) }],
+      short: false,
+      usage: usage(),
+    });
+    fake.answers.push(withChoices('one'), withChoices('two'));
+    const app = await signedIn({ generate: fake.generate });
+    await jobIdOf(await app.generate({ category: 'Moons', levels: levels('easy') }));
+    await app.jobs.idle();
+    const [draft] = draftsTitled('Moons – Easy');
+    expect(draft!.questions[0]!.wrongChoices).toEqual(three('one'));
+    await jobIdOf(await app.replace(draft!.id, draft!.questions[0]!.id));
+    await app.jobs.idle();
+    expect(builtIns.read().drafts[draft!.id]!.questions[0]!.wrongChoices).toEqual(three('two'));
+  });
+});
+
 describe('GET /api/admin/categories', () => {
   it('folds categories case-insensitively over live sets and drafts, with each level and its status', async () => {
     await builtIns.update((data) => ({
@@ -668,6 +874,7 @@ describe('GET /api/admin/categories', () => {
         title: 'Rivers – Easy',
         difficulty: 'easy',
         questions: 0,
+        needChoices: 0,
         wanted: null,
         status: 'draft',
         reviewed: true,
@@ -677,6 +884,7 @@ describe('GET /api/admin/categories', () => {
         title: 'Rivers – Medium',
         difficulty: 'medium',
         questions: 2,
+        needChoices: 2,
         wanted: null,
         status: 'new',
         reviewed: false,
@@ -686,6 +894,7 @@ describe('GET /api/admin/categories', () => {
         title: 'Rivers – Hard',
         difficulty: 'hard',
         questions: 2,
+        needChoices: 2,
         wanted: null,
         status: 'live',
         reviewed: true,
@@ -1734,6 +1943,7 @@ describe('admin only', () => {
         anon,
       ),
       await app.send('POST', '/built-in-sets/river1/regenerate', undefined, anon),
+      await app.send('POST', '/categories/Rivers/choices', undefined, anon),
       await app.send('POST', '/categories/Rivers/publish', undefined, anon),
       await app.send('DELETE', '/categories/Rivers', undefined, anon),
       await app.send('POST', '/built-in-sets/river1/questions/q1/replace', {}, anon),
@@ -1743,7 +1953,7 @@ describe('admin only', () => {
       await app.get('/history', anon),
       await app.get('/history?limit=0', anon),
     ];
-    expect(responses.map((r) => r.status)).toEqual(Array(12).fill(401));
+    expect(responses.map((r) => r.status)).toEqual(Array(13).fill(401));
     expect(builtIns.read().sets).toHaveLength(3);
   });
 
@@ -1776,10 +1986,12 @@ describe('admin only', () => {
           'content-type': 'text/plain',
         }),
       () => app.send('POST', '/jobs/x/cancel', undefined, { origin: 'https://evil.example' }),
+      () =>
+        app.send('POST', '/categories/Rivers/choices', undefined, { 'content-type': 'text/plain' }),
     ];
     const statuses = [];
     for (const write of writes) statuses.push((await write()).status);
-    expect(statuses).toEqual([403, 415, 403, 415, 403, 415, 403]);
+    expect(statuses).toEqual([403, 415, 403, 415, 403, 415, 403, 415]);
     expect(fake.calls).toEqual([]);
     expect(builtIns.read().sets).toHaveLength(3);
   });

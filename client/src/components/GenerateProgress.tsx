@@ -7,7 +7,8 @@ import {
   jobSteps,
   levelProgress,
   levelText,
-  STAGE_TEXT,
+  runningText,
+  stageText,
   type LevelProgress,
 } from '../lib/generationJob.js';
 import { CARD } from '../lib/ui.js';
@@ -15,7 +16,7 @@ import { CARD } from '../lib/ui.js';
 /** "Moons", or "Rivers – Medium" for a regenerate, which writes one level again. */
 export function jobTitle(job: GenerateJob): string {
   const [first] = job.levels;
-  return job.kind === 'generate' || !first
+  return job.kind !== 'regenerate' || !first
     ? job.category
     : `${job.category} – ${DIFFICULTY_LABELS[first.difficulty]}`;
 }
@@ -168,7 +169,7 @@ export function GenerateProgress({ job, cancelling, actions }: GenerateProgressP
       className={`flex flex-col gap-5 ${CARD} border-2 border-accent`}
     >
       <h1 id="generate-heading" className="text-2xl break-words uppercase">
-        {job.kind === 'generate' ? 'Generating' : 'Regenerating'} {jobTitle(job)}
+        {job.kind === 'regenerate' ? `Regenerating ${jobTitle(job)}` : runningText(job)}
       </h1>
       <StepBar job={job} />
       {stopped ? (
@@ -177,7 +178,7 @@ export function GenerateProgress({ job, cancelling, actions }: GenerateProgressP
         </p>
       ) : (
         <div role="status" aria-live="polite" className="flex flex-col gap-1">
-          <p className="text-xl">{cancelling ? 'Cancelling…' : STAGE_TEXT[job.state]}</p>
+          <p className="text-xl">{cancelling ? 'Cancelling…' : stageText(job)}</p>
           {level && <p className="text-muted">{level}</p>}
         </div>
       )}

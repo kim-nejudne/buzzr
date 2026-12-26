@@ -20,7 +20,7 @@ import {
   type Answer,
   AdminRoutes,
 } from '../test/adminServer.js';
-import { AdminGenerate, UNREACHABLE_TEXT } from './AdminGenerate.js';
+import { AdminGenerate, doneRoute, UNREACHABLE_TEXT } from './AdminGenerate.js';
 
 const JOB1 = 'GET /api/admin/jobs/job1';
 const START = 'POST /api/admin/categories/generate';
@@ -364,6 +364,37 @@ describe('/admin/generate', () => {
     await settle();
     expect(callsTo(calls, 'POST /api/admin/built-in-sets/riv-m/regenerate')).toBe(1);
     expect(where()).toBe('/admin/generate?job=job2');
+  });
+
+  it('a choices job says what it does, keeps what it saved, and tries the category again (F203)', async () => {
+    const choices = job({ kind: 'choices', category: 'Rivers' });
+    const easy = { difficulty: 'easy', setId: 'riv-e', title: 'R', questions: 15, count: 15 };
+    const failed = {
+      ...choices,
+      state: 'failed' as const,
+      currentLevel: null,
+      finished: [easy as (typeof choices.finished)[number]],
+      error: 'Busy.',
+    };
+    const calls = await renderAt('/admin/generate?job=job1', {
+      [JOB1]: [json(choices), json(failed)],
+      'POST /api/admin/categories/Rivers/choices': [json({ jobId: 'job2' }, 202)],
+    });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Adding choices to Rivers');
+    expect(screen.getByText('Writing wrong choices')).toBeTruthy();
+    await nextPoll();
+    expect(screen.getByRole('alert').textContent).toBe('Medium failed: Busy.');
+    expect(screen.getByRole('link', { name: 'Review what was saved' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try the rest again' }));
+    await settle();
+    expect(callsTo(calls, 'POST /api/admin/categories/Rivers/choices')).toBe(1);
+    expect(where()).toBe('/admin/generate?job=job2');
+  });
+
+  it('done, a choices job goes back to the category', () => {
+    expect(doneRoute(job({ kind: 'choices', category: 'Rivers', state: 'done' }))).toBe(
+      '/admin/categories/Rivers',
+    );
   });
 
   it('a job the server does not know says so and stops polling', async () => {

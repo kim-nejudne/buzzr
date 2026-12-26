@@ -250,6 +250,36 @@ describe('Category page', () => {
     await vi.waitFor(() => expect(where()).toBe('/admin/generate?job=job7'));
   });
 
+  it('Add choices counts the questions with none, asks first, then starts and goes to its progress (F203)', async () => {
+    const levels = RIVERS.levels.map((l, i) => ({ ...l, needChoices: [0, 13, 2][i]! }));
+    const calls = await renderAt('/admin/categories/Rivers', {
+      [CATEGORIES]: [catalog([{ ...RIVERS, levels }])],
+      'POST /api/admin/categories/Rivers/choices': [json({ jobId: 'job8' }, 202)],
+    });
+    expect(await screen.findByText('15 questions have no wrong choices.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add choices' }));
+    expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Write them' }));
+    await vi.waitFor(() => expect(where()).toBe('/admin/generate?job=job8'));
+  });
+
+  it('offers no Add choices when every question has them, and turns it off while a job runs', async () => {
+    const levels = RIVERS.levels.map((l, i) => ({ ...l, needChoices: i === 0 ? 1 : 0 }));
+    const running = job({ kind: 'choices', category: 'Rivers', state: 'checking' });
+    await renderAt('/admin/categories/Rivers', {
+      [CATEGORIES]: [catalog([{ ...RIVERS, levels, job: running }], { running })],
+    });
+    expect(await screen.findByText('1 question has no wrong choices.')).toBeTruthy();
+    const add = screen.getByRole('button', { name: 'Add choices' });
+    expect((add as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('link', { name: 'Adding choices to Rivers' })).toBeTruthy();
+    expect(screen.getByText(/^Checking the choices/)).toBeTruthy();
+    cleanup();
+    await renderAt('/admin/categories/Rivers', { [CATEGORIES]: [catalog([RIVERS])] });
+    await screen.findByRole('heading', { level: 1, name: 'Rivers' });
+    expect(screen.queryByRole('button', { name: 'Add choices' })).toBeNull();
+  });
+
   it('shows a refused Regenerate and stays', async () => {
     await renderAt('/admin/categories/Rivers', {
       [CATEGORIES]: [catalog([RIVERS])],

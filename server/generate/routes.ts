@@ -179,6 +179,12 @@ export function generateRoutes(
     answerStart(res, jobs.start({ kind: 'regenerate', setId: id.data }));
   });
 
+  // Wrong choices for every question of the category that has none, as drafts to review (F203).
+  router.post('/categories/:name/choices', requireAdmin, requireWrite, (req, res) => {
+    const category = categoryOf(req, res);
+    if (category !== undefined) answerStart(res, jobs.start({ kind: 'choices', category }));
+  });
+
   // One question of a draft written again (`:qid`), or one more added: a replace job (F113).
   const replaceRoute =
     (questionIdOf: (req: Request) => string | null | undefined): RequestHandler =>

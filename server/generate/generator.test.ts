@@ -68,6 +68,34 @@ const q = (n: number, extra: object = {}) => ({
 });
 
 describe('generateLevel', () => {
+  it("keeps three good wrong choices, takes the checker's fix, and never drops a question for bad ones (F203)", async () => {
+    const good = ['X', 'Y', 'Z'];
+    const writer = fakeWriter([
+      [
+        q(1, { wrongChoices: good }),
+        q(2, { wrongChoices: ['X', 'a2', 'Y'] }),
+        q(3, { wrongChoices: good }),
+        q(4, { wrongChoices: good }),
+      ],
+    ]);
+    const checker = fakeChecker((item) => {
+      if (item.id === 'q3') {
+        return { id: item.id, verdict: 'fix', reason: 'r', wrongChoices: ['D', 'E', 'F'] };
+      }
+      // A corrected answer that is one of the wrong choices leaves only two.
+      if (item.id === 'q4') return { id: item.id, verdict: 'fix', reason: 'r', answer: 'X' };
+      return { id: item.id, verdict: 'ok', reason: 'fine' };
+    });
+    const { questions } = await generateLevel(request({ count: 4 }), { writer, checker });
+    expect(checker.calls[0]!.items[0]!.wrongChoices).toEqual(good);
+    expect(questions).toEqual([
+      q(1, { wrongChoices: good }),
+      q(2),
+      q(3, { wrongChoices: ['D', 'E', 'F'] }),
+      { ...q(4), answer: 'X' },
+    ]);
+  });
+
   it('returns the questions the checker passes, with the usage of every call', async () => {
     const writer = fakeWriter([[q(1), q(2, { hostNotes: 'Also accept: B' }), q(3)]]);
     const checker = fakeChecker();

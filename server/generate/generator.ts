@@ -15,6 +15,7 @@ import {
 import { emojiSchema } from '../../shared/schemas.js';
 import type { Difficulty } from '../../shared/types.js';
 import { type Usage, addUsage, emptyUsage } from './pricing.js';
+import { wrongChoicesFor } from './wrongChoices.js';
 
 export interface LevelRequest {
   /** The category's name, such as "Rivers". */
@@ -47,6 +48,7 @@ export interface CheckItem {
   text: string;
   answer: string;
   hostNotes?: string;
+  wrongChoices?: string[];
 }
 
 export interface FactChecker {
@@ -61,6 +63,8 @@ export interface GeneratedQuestion {
   text: string;
   answer: string;
   hostNotes?: string;
+  /** Three, or none when the writer's were not fit to show (F203). */
+  wrongChoices?: string[];
 }
 
 /** Where a level is: the first round's writing and checking, then any top-up rounds (F110). */
@@ -101,22 +105,33 @@ export class GenerationCancelled extends GenerationError {
   }
 }
 
-/** A written question, held to the same limits as a set's questions (`shared/schemas.ts`). */
+/**
+ * A written question, held to the same limits as a set's questions (`shared/schemas.ts`). Bad wrong
+ * choices are left out and never cost the question (F203).
+ */
 export const generatedQuestionSchema = z
   .object({
     text: z.string().trim().min(1).max(QUESTION_TEXT_MAX),
     answer: z.string().trim().min(1).max(ANSWER_MAX),
     hostNotes: z.string().trim().max(HOST_NOTES_MAX).nullish(),
+    wrongChoices: z.unknown().optional(),
   })
-  .transform(({ text, answer, hostNotes }): GeneratedQuestion =>
-    hostNotes ? { text, answer, hostNotes } : { text, answer },
-  );
+  .transform(({ text, answer, hostNotes, wrongChoices: raw }): GeneratedQuestion => {
+    const wrongChoices = wrongChoicesFor(raw, { answer, hostNotes });
+    return {
+      text,
+      answer,
+      ...(hostNotes ? { hostNotes } : {}),
+      ...(wrongChoices ? { wrongChoices } : {}),
+    };
+  });
 
 export const verdictSchema = z.object({
   id: z.string(),
   verdict: z.enum(['ok', 'fix', 'drop']),
   answer: z.string().nullish(),
   hostNotes: z.string().nullish(),
+  wrongChoices: z.unknown().optional(),
   reason: z.string(),
 });
 type Verdict = z.infer<typeof verdictSchema>;
@@ -149,6 +164,7 @@ function judged(item: CheckItem, verdict: Verdict | undefined): GeneratedQuestio
           text: item.text,
           answer: verdict.answer ?? item.answer,
           hostNotes: verdict.hostNotes ?? item.hostNotes,
+          wrongChoices: verdict.wrongChoices ?? item.wrongChoices,
         }
       : item;
   const parsed = generatedQuestionSchema.safeParse(fixed);

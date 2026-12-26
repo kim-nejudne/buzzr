@@ -31,7 +31,7 @@ import {
   parseFilter,
   type AdminFilter,
 } from '../lib/adminFilters.js';
-import { blockedBy } from '../lib/generationJob.js';
+import { blockedBy, runningText } from '../lib/generationJob.js';
 import { useJobPolling } from '../lib/useJobPolling.js';
 import { BADGE, BUTTON_PRIMARY, BUTTON_SMALL, CARD, INPUT, LINK, RULED } from '../lib/ui.js';
 
@@ -297,7 +297,7 @@ export function AdminCategories({ showCounts = false }: { showCounts?: boolean }
               to={`/admin/generate?job=${encodeURIComponent(job.id)}`}
               className={`${LINK} font-semibold text-ink`}
             >
-              Generating {job.category}
+              {runningText(job)}
             </Link>
             <span className="text-muted">{jobProgress(job)}</span>
           </p>
