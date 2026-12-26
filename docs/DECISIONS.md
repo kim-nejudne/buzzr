@@ -956,3 +956,6 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F200 | The Screen's tile type steps down by the longest choice: up to 32, 80 or more characters | An answer may run to 200 characters, and four long tiles must leave room for the question at 720p |
 | 2026-12-26 | F201 | The preview always shows a question's choices, whatever the room setting, in the order of their text | The editor knows no room. Text order gives nothing away, and the host sees how four choices fit |
 | 2026-12-26 | F201 | A typed question hides its wrong choices but keeps them in the draft | Switching back to Buzz then loses nothing; play and export drop them |
+| 2026-12-26 | F202 | The wrong choices are one server file, not part of the starter sets | The phones download the starter sets and never need the choices |
+| 2026-12-26 | F202 | A starter question counts as unedited when its id, text and answer match; new notes or points do not matter | Only the text and the answer decide whether a wrong choice is still wrong |
+| 2026-12-26 | F202 | Removing all of a starter question's wrong choices in admin lasts until the next start | "Has none" is the only mark there is, and nobody needs a starter without them. Edit them to keep a change |

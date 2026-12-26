@@ -1,7 +1,8 @@
 // The server's built-in sets (M26): one JSON file in DATA_DIR holding the live sets, the admin's
 // drafts and whether the bundled sample is hidden. Seeded once from the 60 starters when the file
 // is missing; after that the file is the only truth, and a corrupt one stops the server rather
-// than being replaced (DECISIONS F103).
+// than being replaced (DECISIONS F103). One addition at startup: wrong choices for starter questions
+// that have none (F202).
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { draftSetSchema, idSchema, questionSetSchema } from '../shared/schemas.j
 import { STARTER_SETS } from '../shared/starterSets/index.js';
 import type { QuestionSet } from '../shared/types.js';
 import { categoryKey } from './generate/categories.js';
+import { withStarterChoices } from './starterChoices.js';
 
 export const BUILT_IN_FILE = 'built-in-sets.json';
 
@@ -154,7 +156,7 @@ function isMissing(err: unknown): boolean {
 
 /**
  * Opens `<dir>/built-in-sets.json`, creating the directory and seeding the file when it is
- * missing. Rejects with a message naming the file when it is not valid JSON or not a valid built-in
+ * missing. An existing file gains the starters' wrong choices where it has none (F202). Rejects with a message naming the file when it is not valid JSON or not a valid built-in
  * file, and never writes over it.
  */
 export async function openBuiltInStore(
@@ -190,7 +192,7 @@ export async function openBuiltInStore(
   if (text === undefined) {
     current = {
       version: 1,
-      sets: [...seed],
+      sets: withStarterChoices([...seed]),
       drafts: {},
       sampleHidden: false,
       unreviewed: [],
@@ -223,6 +225,16 @@ export async function openBuiltInStore(
       );
     }
     current = withListsTidied(parsed.data);
+    // A file from before F202 has starter questions with no wrong choices. Live sets only: a draft is
+    // the admin's own work.
+    const sets = withStarterChoices(current.sets);
+    if (sets !== current.sets) {
+      current = { ...current, sets };
+      // The game can use them from memory, so a full disk here must not stop the server.
+      await save(current).catch((err: unknown) => {
+        console.warn(`Could not save the starter choices to ${path}: ${(err as Error).message}`);
+      });
+    }
   }
 
   let queue: Promise<unknown> = Promise.resolve();

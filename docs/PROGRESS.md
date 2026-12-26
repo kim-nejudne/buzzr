@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F202 — Wrong choices for the 60 starter sets (2026-12-26)
+**What changed:**
+- `server/starterChoices.json`: three wrong choices for each of the 900 starter questions, by question id.
+- When the server starts, `withStarterChoices` adds them to live starter questions that have none and still read as they shipped. Edited questions, drafts and everything else in the file stay as they are. A new data folder is seeded with them.
+- If that write fails, the server warns and starts anyway, with the choices in memory.
+
+**Decisions:** the F202 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass. A test compares every wrong choice with the answer and with what the host notes accept.
+
+**Playtest:** the production build on a pre-F202 data file with one edited answer: 899 questions filled, the edited one untouched, and a second start left the file as it was.
+
+**Notes for next session:** the bundled sets the phones download have no wrong choices, so the Dexie v3 clean-up still compares like with like.
+
+**Kim checks:** skim a few categories with Multiple choice on, the Philippine ones first, for a wrong choice someone could argue is right.
+
+**How to try it:** `npm run dev`, host any starter category, Settings, Multiple choice.
+
 ## F201 — Multiple choice: the set editor (2026-12-26)
 **What changed:**
 - `WrongChoicesField`: a buzz question takes up to three optional wrong choices under its answer. A blank one is flagged once left; one that repeats the answer or another choice is flagged at once.

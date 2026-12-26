@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_SET_ID } from '../shared/sampleSet.js';
 import { STARTER_SETS } from '../shared/starterSets/index.js';
+import type { QuestionSet } from '../shared/types.js';
 import { BUILT_IN_FILE, openBuiltInStore, type BuiltInFs } from './builtInStore.js';
+import { withStarterChoices } from './starterChoices.js';
 import { makeSet } from './test/rooms.js';
 
 let dir: string;
@@ -36,7 +38,7 @@ describe('openBuiltInStore', () => {
     const store = await openBuiltInStore(dir);
     expect(store.read()).toEqual({
       version: 1,
-      sets: STARTER_SETS,
+      sets: withStarterChoices([...STARTER_SETS]),
       drafts: {},
       sampleHidden: false,
       unreviewed: [],
@@ -51,8 +53,53 @@ describe('openBuiltInStore', () => {
     await openBuiltInStore(dir);
     const before = await readFile(path, 'utf8');
     const next = await openBuiltInStore(dir, { seed: [] });
-    expect(next.read().sets).toEqual(STARTER_SETS);
+    expect(next.read().sets).toEqual(withStarterChoices([...STARTER_SETS]));
     expect(await readFile(path, 'utf8')).toBe(before);
+  });
+
+  describe('a file from before the starters had wrong choices (F202)', () => {
+    const [animals, medium] = STARTER_SETS as [QuestionSet, QuestionSet];
+    const edited = {
+      ...animals,
+      questions: animals.questions.map((q, i) => (i === 0 ? { ...q, answer: 'Tiger' } : q)),
+    };
+    const own = makeSet();
+    const old = {
+      version: 1,
+      sets: [edited, own],
+      drafts: { [medium.id]: medium },
+      sampleHidden: true,
+      unreviewed: [medium.id],
+      hiddenCategories: ['animals'],
+      categoryEmoji: { animals: '🦁' },
+    };
+    beforeEach(() => writeFile(path, JSON.stringify(old)));
+
+    it('gains them on opening, and nothing else in it changes', async () => {
+      const store = await openBuiltInStore(dir);
+      const [filled] = withStarterChoices([edited]);
+      expect(store.read()).toEqual({ ...old, sets: [filled, own] });
+      expect(filled!.questions[0]).toEqual(edited.questions[0]);
+      expect(filled!.questions[1]!.wrongChoices).toHaveLength(3);
+      expect(await onDisk()).toEqual(store.read());
+    });
+
+    it('is not written again on the next start', async () => {
+      await openBuiltInStore(dir);
+      const write = vi.fn(realFs.writeFile);
+      await openBuiltInStore(dir, { fs: { ...realFs, writeFile: write } });
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('still opens, with the choices in memory, when that write fails', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const fs = { ...realFs, rename: () => Promise.reject(new Error('disk full')) };
+      const store = await openBuiltInStore(dir, { fs });
+      expect(store.read().sets[0]!.questions[1]!.wrongChoices).toHaveLength(3);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('disk full'));
+      expect(await onDisk()).toEqual(old);
+      warn.mockRestore();
+    });
   });
 
   it('creates DATA_DIR when it does not exist', async () => {

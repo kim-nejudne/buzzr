@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STARTER_SETS } from '../shared/starterSets/index.js';
 import type { BuiltInSetsResponse } from '../shared/types.js';
 import { openBuiltInStore, type BuiltInStore } from './builtInStore.js';
+import { withStarterChoices } from './starterChoices.js';
 import { createApp, type AppOptions } from './http.js';
 import { makeSet } from './test/rooms.js';
 
@@ -43,7 +44,11 @@ describe('GET /api/built-in-sets', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-cache');
     const body = (await res.json()) as BuiltInSetsResponse;
-    expect(body).toEqual({ sets: STARTER_SETS, sampleHidden: false, categoryEmoji: {} });
+    expect(body).toEqual({
+      sets: withStarterChoices([...STARTER_SETS]),
+      sampleHidden: false,
+      categoryEmoji: {},
+    });
     expect(body.sets).toHaveLength(60);
   });
 

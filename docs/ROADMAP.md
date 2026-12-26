@@ -499,13 +499,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F201 Multiple choice: the set editor
 
-- [ ] F202 Wrong choices for the 60 starter sets
-  - Spec: Proposed spec changes, Multiple choice (Built-in sets)
-  - Depends: F199
-  - Done when:
-    - Each of the 900 starter questions has three wrong choices: believable, clearly wrong, of the answer's kind and length, and none accepted by the host notes.
-    - At startup the server adds them to stored questions that have none and whose id, text and answer still match. Edited questions, drafts and everything else in the file stay as they are, and a second start changes nothing.
-  - Tests: every starter question has three distinct wrong choices; the fill for a match, an edit, existing choices and a second start.
+- [x] F202 Wrong choices for the 60 starter sets
 
 - [ ] F203 Multiple choice: Add choices in admin
   - Spec: Proposed spec changes, Multiple choice (Admin)
