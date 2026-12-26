@@ -5,6 +5,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import { nanoid } from 'nanoid';
 import { builtInSet } from '../../../shared/builtInSets.js';
 import { SET_TITLE_MAX } from '../../../shared/constants.js';
+import { withoutChoiceMode } from '../../../shared/choiceMode.js';
 import { SAMPLE_SET, SAMPLE_SET_ID } from '../../../shared/sampleSet.js';
 import type { QuestionSet } from '../../../shared/types.js';
 import { loadBuiltInLibrary } from './builtInSets.js';
@@ -95,6 +96,13 @@ class BuzzrDb extends Dexie {
             .then(() => tx.table<StoredImage, string>('images').bulkDelete(orphans));
         });
       });
+    // A set saved before F199 may hold Choice questions: every read gives them as buzz questions
+    // with their choices kept. What is stored changes only when the host edits the set.
+    this.sets.hook('reading', (set) => {
+      // `modify` and an old row can hand over less than a set.
+      if (!set?.questions?.some((q) => (q.mode as string | undefined) === 'choice')) return set;
+      return { ...set, questions: set.questions.map(withoutChoiceMode) };
+    });
   }
 }
 

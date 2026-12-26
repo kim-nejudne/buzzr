@@ -15,7 +15,6 @@ import { HostSettings } from '../components/HostSettings.js';
 import { NewGamePicker } from '../components/NewGamePicker.js';
 import { NextLevel } from '../components/NextLevel.js';
 import { PairHostPhone } from '../components/PairHostPhone.js';
-import { ChoiceTally } from '../components/ChoiceTally.js';
 import { AlsoBuzzed, PrimaryAction } from '../components/PrimaryAction.js';
 import { ReadAloudJoin, ReadAloudQuestion } from '../components/ReadAloud.js';
 import { SecondaryActions } from '../components/SecondaryActions.js';
@@ -221,13 +220,6 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
         <ReadAloudQuestion view={view} />
       )}
       {view.phase === 'BOARD' && view.board && <HostBoard board={view.board} command={command} />}
-      {view.choice && view.phase !== 'FINAL' && (
-        <ChoiceTally
-          choice={view.choice}
-          phase={view.phase}
-          showCorrect={!readAloud || view.phase === 'REVEAL'}
-        />
-      )}
       {view.typed && view.phase !== 'FINAL' && (
         <TypedMarking
           typed={view.typed}

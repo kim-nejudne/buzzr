@@ -1,7 +1,11 @@
 // Creating a room from a saved set (Creating and joining a room, step 1). Shared by **Host a game**
 // on the landing page and **Host this set** on the set list, and **New game** after the final results.
 
-import { DEFAULT_SETTINGS, ROOM_IMAGES_MAX_BYTES } from '../../../shared/constants.js';
+import {
+  DEFAULT_SETTINGS,
+  ROOM_IMAGES_MAX_BYTES,
+  WRONG_CHOICES_MAX,
+} from '../../../shared/constants.js';
 import { SAMPLE_SET_ID } from '../../../shared/sampleSet.js';
 import { questionSetSchema } from '../../../shared/schemas.js';
 import type { QuestionSet } from '../../../shared/types.js';
@@ -25,11 +29,11 @@ export function checkPlayable(set: QuestionSet): Checked {
   if (first === 'questions' && typeof index === 'number') {
     const number = index + 1;
     if (field === 'answer') return { ok: false, error: `Question ${number} needs an answer.` };
-    if (field === 'choices') {
-      return { ok: false, error: `Question ${number} needs 2 to 4 choices, each filled in.` };
-    }
-    if (field === 'correctChoice') {
-      return { ok: false, error: `Question ${number} needs its correct choice marked.` };
+    if (field === 'wrongChoices') {
+      return {
+        ok: false,
+        error: `Question ${number} needs up to ${WRONG_CHOICES_MAX} wrong choices, each filled in.`,
+      };
     }
     if (field === 'text' && issue.code === 'custom') {
       return { ok: false, error: `Question ${number} needs text or an image.` };

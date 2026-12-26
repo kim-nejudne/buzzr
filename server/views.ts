@@ -7,13 +7,11 @@ import type {
   BoardView,
   BuzzGap,
   BuzzTimerView,
-  ChoiceView,
-  HostChoiceView,
+  ChoicesView,
   HostTypedView,
   HostView,
   LobbyPlayer,
   Player,
-  PlayerChoiceView,
   PlayerTypedView,
   PlayerResults,
   PlayerView,
@@ -29,6 +27,7 @@ import type {
   View,
 } from '../shared/types.js';
 import { RESULTS_CARD_ROWS, TEAMS } from '../shared/constants.js';
+import { shuffledChoices } from './choices.js';
 import { buzzGaps, rankOpening } from './fairness.js';
 import { canBuzz, canChangeTeams, canJudge, canUndo } from './reducer.js';
 import { rankPlayers, rankTeams, type Ranked } from './ranking.js';
@@ -60,7 +59,7 @@ function screenView(room: Room): ScreenView {
     question: current ? screenQuestion(current, isRevealed(room)) : null,
     nextImageId: nextQuestion(room)?.imageId ?? null,
     hostDevices: room.hostDevices,
-    choice: choiceView(room, isRevealed(room)),
+    choices: choicesView(room, isRevealed(room)),
     typed: typedView(room, isRevealed(room)),
   };
 }
@@ -76,7 +75,7 @@ function hostView(room: Room): HostView {
     nextQuestion: nextQuestion(room),
     buzzes: room.buzzes,
     judgements: room.judgements,
-    choice: hostChoiceView(room),
+    choices: shuffledChoices(room, currentQuestion(room)),
     typed: hostTypedView(room),
   };
 }
@@ -123,7 +122,6 @@ function playerView(room: Room, playerId: string): PlayerView {
       room.phase === 'LOBBY' ? byJoinOrder(Object.values(room.players)).map(lobbyPlayer) : null,
     results: room.phase === 'FINAL' ? playerResults(room, ranked) : null,
     teams: teamsView(room),
-    choice: playerChoiceView(room, playerId),
     typed: playerTypedView(room, playerId),
     ...(answer !== undefined && { answer }),
   };
@@ -288,44 +286,16 @@ function publicPlayer(p: Ranked<Player>): RankedPlayer {
 }
 
 /**
- * The current choice question, built field by field: `correctChoice` and the per-choice counts
- * only once `revealed`, so a Screen or phone cannot learn the answer early (F85). Null for any
- * other question.
+ * The choices the Screen shows with the question, the correct one only once `revealed`, so nothing
+ * here can give the answer away early (F199).
  */
-function choiceView(room: Room, revealed: boolean): ChoiceView | null {
-  const question = currentQuestion(room);
-  if (question?.mode !== 'choice' || !question.choices) return null;
-  return {
-    choices: question.choices,
-    ...answerProgress(room, room.answers),
-    ...(revealed && {
-      ...(question.correctChoice !== undefined && { correctChoice: question.correctChoice }),
-      counts: choiceCounts(room, question.choices.length),
-    }),
-  };
-}
-
-/** The host's choice view: everything, at every phase, including each player's pick. */
-function hostChoiceView(room: Room): HostChoiceView | null {
-  const view = choiceView(room, false);
-  const question = currentQuestion(room);
-  if (!view || question?.correctChoice === undefined) return null;
-  return {
-    ...view,
-    correctChoice: question.correctChoice,
-    counts: choiceCounts(room, view.choices.length),
-    answers: room.answers,
-  };
-}
-
-/** The phone's choice view, with its own pick and nobody else's. */
-function playerChoiceView(room: Room, playerId: string): PlayerChoiceView | null {
-  const view = choiceView(room, isRevealed(room));
-  return view && { ...view, mine: room.answers[playerId] ?? null };
+function choicesView(room: Room, revealed: boolean): ChoicesView | null {
+  const choices = shuffledChoices(room, currentQuestion(room));
+  return choices && { texts: choices.texts, ...(revealed && { correct: choices.correct }) };
 }
 
 /**
- * "N of M answered" and the time left, for choice and typed questions alike: `expected` counts
+ * "N of M answered" and the time left on a typed question: `expected` counts
  * those who answered and the connected players yet to (DECISIONS F85).
  */
 function answerProgress(room: Room, answers: Record<string, unknown>) {
@@ -369,15 +339,6 @@ function playerTypedView(room: Room, playerId: string): PlayerTypedView | null {
   const view = typedView(room, isRevealed(room));
   const answers = room.typed?.answers ?? {};
   return view && { ...view, mine: Object.hasOwn(answers, playerId) ? answers[playerId]! : null };
-}
-
-/** How many players in the room picked each choice. */
-function choiceCounts(room: Room, length: number): number[] {
-  const counts = Array.from({ length }, () => 0);
-  for (const [id, choice] of Object.entries(room.answers)) {
-    if (room.players[id] && choice < length) counts[choice]! += 1;
-  }
-  return counts;
 }
 
 /** Never spreads the question: `answer` and `hostNotes` must be opted in, not filtered out. */

@@ -11,8 +11,6 @@ import {
 import { Link, useParams } from 'react-router';
 import {
   AVATARS,
-  CHOICE_COLORS,
-  CHOICE_LETTERS,
   GAME_ENDED_ERROR,
   PLAYER_KICKED_ERROR,
   PLAYER_NAME_MAX,
@@ -25,7 +23,6 @@ import type {
   Ack,
   ClientPayloads,
   LobbyPlayer,
-  PlayerChoiceView,
   PlayerTypedView,
   PlayerView,
 } from '../../../shared/types.js';
@@ -430,7 +427,7 @@ function PlayerRoom({
 
 /** Sends a press: a buzz, or a lobby test buzz. */
 type SendPress = (event: 'player:buzz' | 'player:practice', ack: (res: Ack) => void) => void;
-/** Sends `player:answer`: a choice index, or a typed answer's text. */
+/** Sends `player:answer`: a typed answer's text. */
 type SendAnswer = (answer: ClientPayloads['player:answer'], ack: (res: Ack) => void) => void;
 /** Sends `player:rename` with a name already checked against the join's rules. */
 type SendRename = (name: string, ack: (res: Ack) => void) => void;
@@ -460,8 +457,8 @@ function useOutcomeHaptics(meId: string): void {
 }
 
 /**
- * Vibrates when a choice or typed question this player answered is revealed (UI spec, Player view:
- * vibrate on correct and wrong). The server sends no `fx` at its close (DECISIONS, F85, F87), so
+ * Vibrates when a typed question this player answered is revealed (UI spec, Player view:
+ * vibrate on correct and wrong). The server sends no `fx` at its close (DECISIONS, F87), so
  * this follows the change from ANSWERING to REVEAL; a reconnect straight into REVEAL never replays it.
  */
 function useAnswerHaptics(view: PlayerView): void {
@@ -470,8 +467,7 @@ function useAnswerHaptics(view: PlayerView): void {
     const was = lastPhase.current;
     lastPhase.current = view.phase;
     if (was !== 'ANSWERING' || view.phase !== 'REVEAL' || !('vibrate' in navigator)) return;
-    const mine = view.choice?.mine ?? view.typed?.mine ?? null;
-    if (mine === null) return;
+    if ((view.typed?.mine ?? null) === null) return;
     navigator.vibrate(gotItRight(view) ? CORRECT_VIBRATION : WRONG_VIBRATION);
   }, [view]);
 }
@@ -483,7 +479,6 @@ function useAnswerHaptics(view: PlayerView): void {
  */
 const STATUS_LOOK: Record<BuzzerKind, string> = {
   idle: 'text-ink-2',
-  choice: 'text-accent',
   typed: 'text-accent',
   practice: 'text-accent',
   early: 'text-stop-ink',
@@ -525,15 +520,12 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
   // The local press belongs to one opening; a new question or reopening clears it.
   const opening = `${view.questionIndex}:${view.openingCounter}`;
   const [pressedAt, setPressedAt] = useState<string | null>(null);
-  // The local pick on a choice question, shown before the server's `mine` arrives; per opening.
-  const [pick, setPick] = useState<{ opening: string; choice: number } | null>(null);
-  const picked = (pick?.opening === opening ? pick.choice : null) ?? view.choice?.mine ?? null;
   const countdown = useAnswerCountdown(view);
   const buzzCountdown = useBuzzCountdown(view);
   const answeringCountdown = useAnsweringCountdown(view);
   const held = useFalseStartWait(view, view.falseStartMs, view.falseStart);
   const pointerFine = usePointerFine();
-  const state = buzzerState(view, pressedAt === opening, countdown, held, picked, pointerFine);
+  const state = buzzerState(view, pressedAt === opening, countdown, held, pointerFine);
   // Counts test buzzes, so each one restarts the ring animation.
   const [practices, setPractices] = useState(0);
   const { toast, show } = useToast();
@@ -561,21 +553,6 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
       // A refused buzz (rate limit, not joined, offline) frees the button to try again.
       if (res.ok) return;
       setPressedAt((at) => (at === opening ? null : at));
-      show(res.error);
-    });
-  }
-
-  /** A tap on a choice: marked at once, and a different tap changes it until the answering closes. */
-  function choose(choice: number) {
-    if (state.kind !== 'choice' || choice === picked) return;
-    setPick({ opening, choice });
-    if ('vibrate' in navigator) navigator.vibrate(30);
-    answer({ choice }, (res) => {
-      if (res.ok) return;
-      // Refused (closed, rate limit, offline): back to what the server has.
-      setPick((current) =>
-        current?.opening === opening && current.choice === choice ? null : current,
-      );
       show(res.error);
     });
   }
@@ -832,7 +809,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
           <div
             data-stage
             className={`flex min-h-0 flex-1 flex-col items-center justify-evenly gap-4 px-4 py-2 short:grid short:touch-pan-y short:gap-x-6 short:gap-y-3 short:overflow-y-auto ${
-              view.choice || view.typed
+              view.typed
                 ? 'short:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
                 : look
                   ? 'short:grid-cols-[minmax(0,1fr)_auto]'
@@ -859,15 +836,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
                 </button>
               )}
             </div>
-            {view.choice ? (
-              <ChoiceButtons
-                className={ANSWER_CELL}
-                choice={view.choice}
-                picked={picked}
-                enabled={state.kind === 'choice'}
-                onPick={choose}
-              />
-            ) : view.typed ? (
+            {view.typed ? (
               // Keyed by the opening, so a new question starts with an empty box.
               <TypedAnswer
                 key={opening}
@@ -919,7 +888,6 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
               >
                 {/* With a mouse and keyboard, the Space key under the buzzer (PLY-10). */}
                 {pointerFine &&
-                  !view.choice &&
                   !view.typed &&
                   (state.kind === 'practice' || state.kind === 'live') && (
                     <p
@@ -955,7 +923,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
                     {t(buzzCountdown.secondsLeft === 1 ? 'secondToBuzz' : 'secondsToBuzz')}
                   </p>
                 )}
-                {/* The time left to answer a choice or typed question (F86, F88). */}
+                {/* The time left to answer a typed question (F88). */}
                 {answeringCountdown && (
                   <p
                     role="timer"
@@ -986,7 +954,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
   );
 }
 
-/** The right-hand cell of the short-screen stage: the buzzer, the choices or the typed answer. */
+/** The right-hand cell of the short-screen stage: the buzzer or the typed answer. */
 const ANSWER_CELL = 'short:col-start-2 short:row-span-4 short:row-start-1 short:self-center';
 
 /** The final result's Team box: a well on a rule hairline (player.png, final). */
@@ -1010,81 +978,6 @@ function BulbRing({ flare = false }: { flare?: boolean }) {
         <span key={turn} className="lit-buzzer-bulb" style={{ rotate: turn }} />
       ))}
     </span>
-  );
-}
-
-interface ChoiceButtonsProps {
-  className: string;
-  choice: PlayerChoiceView;
-  /** This player's pick: the local tap, else the server's `mine`. */
-  picked: number | null;
-  /** Answers are being taken (ANSWERING). Before that the buttons preview the choices. */
-  enabled: boolean;
-  onPick: (choice: number) => void;
-}
-
-/**
- * A choice question on the phone (UI spec, Player view): one big button per choice, its letter on a
- * square in the choice's colour, with the choice text. The pick turns blue and stays marked "Your
- * pick". At REVEAL the correct one turns blue with a check, a wrong pick takes a stop edge, and the
- * others dim; the view has no correct choice before then.
- */
-function ChoiceButtons({ className, choice, picked, enabled, onPick }: ChoiceButtonsProps) {
-  const revealed = choice.correctChoice !== undefined;
-  const t = useCopy();
-  return (
-    <ol
-      aria-label="Choices"
-      // A 2×2 grid on a short screen, so four choices fit without the inner scroll (PLY-04), and
-      // from `md`, where it mirrors the Screen's A/B over C/D in the same tile colours (PLY-09).
-      className={`flex min-h-0 w-full max-w-sm shrink touch-auto flex-col gap-3 overflow-y-auto p-1 md:grid md:max-w-2xl md:grid-cols-2 md:overflow-visible short:grid short:max-w-none short:grid-cols-2 short:gap-2 short:overflow-visible ${className}`}
-    >
-      {choice.choices.map((text, index) => {
-        const mine = picked === index;
-        const correct = revealed && index === choice.correctChoice;
-        return (
-          <li key={index}>
-            <button
-              type="button"
-              aria-pressed={mine}
-              disabled={!enabled}
-              data-correct={correct || undefined}
-              onClick={() => onPick(index)}
-              // The well on a rule edge (components-player.png); the pick or the right answer turns blue.
-              className={`relative flex min-h-16 w-full items-center gap-3 rounded-control border-2 px-3 py-2.5 text-left text-lg leading-snug font-semibold md:h-full short:h-full short:min-h-14 short:gap-2 short:px-2 short:py-1.5 short:text-base not-disabled:hover:hover-tint ${
-                (mine && !revealed) || correct
-                  ? 'border-accent-2 bg-accent-2 text-accent-2-ink'
-                  : mine
-                    ? 'border-stop bg-surface text-ink'
-                    : 'border-edge bg-surface text-ink'
-              } ${(revealed && !correct) || (!revealed && !enabled) ? 'opacity-50' : ''}`}
-            >
-              {/* The letter on its colour, in ground type, which reads on all four (F86). */}
-              <span
-                data-choice-letter
-                style={{ backgroundColor: CHOICE_COLORS[index] }}
-                className="grid size-11 shrink-0 place-items-center rounded-control font-display text-2xl text-accent-ink short:size-9 short:text-xl"
-              >
-                {CHOICE_LETTERS[index]}
-              </span>
-              <span className="min-w-0 flex-1 break-words">{text}</span>
-              {correct && (
-                <>
-                  <span className="sr-only">, correct</span>
-                  <Icon name="check" className="size-7 shrink-0" />
-                </>
-              )}
-              {mine && (
-                // On a short screen's narrow tile, the badge sits on the top edge.
-                <span className="shrink-0 rounded-pill bg-bg px-2.5 py-1 font-sans text-sm whitespace-nowrap text-ink short:absolute short:-top-3 short:right-2 short:py-0">
-                  {t('yourPick')}
-                </span>
-              )}
-            </button>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

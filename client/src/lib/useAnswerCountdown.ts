@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type {
-  AnswerTimerView,
-  BuzzTimerView,
-  ChoiceView,
-  TypedView,
-} from '../../../shared/types.js';
+import type { AnswerTimerView, BuzzTimerView, TypedView } from '../../../shared/types.js';
 import type { Translate } from './copy.js';
 
 /** How often the countdown reads the clock. Shorter than a second, so each change shows on time. */
@@ -61,24 +56,22 @@ export function useBuzzCountdown({
 
 /** The parts of any role's view the answering countdown needs. */
 interface AnsweringCountdownSource {
-  choice: Pick<ChoiceView, 'timer'> | null;
-  typed?: Pick<TypedView, 'timer'> | null;
+  typed: Pick<TypedView, 'timer'> | null;
   questionIndex: number;
   openingCounter: number;
 }
 
 /**
- * The time left to answer a choice or typed question (F86, F88), or null outside ANSWERING and once
+ * The time left to answer a typed question (F88), or null outside ANSWERING and once
  * typed answers lock. It counts like the buzz countdown and is never `up`: at 0 the server closes
- * the answering (F85, F87).
+ * the answering (F87).
  */
 export function useAnsweringCountdown({
-  choice,
   typed,
   questionIndex,
   openingCounter,
 }: AnsweringCountdownSource): AnswerCountdown | null {
-  return useCountdown(choice?.timer ?? typed?.timer ?? null, questionIndex, openingCounter);
+  return useCountdown(typed?.timer ?? null, questionIndex, openingCounter);
 }
 
 /** Counts a view's timer down on this device; keyed by question index and opening counter. */

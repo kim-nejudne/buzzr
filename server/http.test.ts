@@ -139,7 +139,7 @@ describe('POST /api/rooms', () => {
     expect((await postRoom(base, validBody)).status).toBe(429);
   });
 
-  it('stores a choice question with its answer set to the correct choice, and drops stray choices', async () => {
+  it('stores an old Choice question as a buzz question with its choices kept, and drops stray ones (F199)', async () => {
     const rooms = new InMemoryRoomStore();
     const base = await listen({ rooms });
     const [first] = validBody.set.questions;
@@ -155,7 +155,7 @@ describe('POST /api/rooms', () => {
     const body = { ...validBody, set: { ...validBody.set, questions: [choice, stray] } };
     const { code } = (await (await postRoom(base, body)).json()) as CreateRoomResponse;
     const [storedChoice, storedStray] = rooms.get(code)!.set.questions;
-    expect(storedChoice).toMatchObject({ choices: ['No', 'Yes'], correctChoice: 1, answer: 'Yes' });
+    expect(storedChoice).toEqual({ ...first, id: 'qc', answer: 'Yes', wrongChoices: ['No'] });
     expect(storedStray).toEqual({ ...first, id: 'qs' });
   });
 

@@ -12,7 +12,6 @@ export type ControlsView = Pick<
   | 'showScoreboard'
   | 'canJudge'
   | 'canUndo'
-  | 'choice'
   | 'typed'
   | 'board'
 >;
@@ -53,8 +52,8 @@ const FREE_PLAY_BY_PHASE: typeof BY_PHASE = {
 /** The primary action for this phase, or null in BUZZED (Correct / Wrong) and FINAL. */
 export function primaryFor(view: ControlsView): { label: string; event: PrimaryEvent } | null {
   if (view.freePlay) return FREE_PLAY_BY_PHASE[view.phase] ?? null;
-  // A choice or typed question has no buzzers: `host:open` starts the answering instead (F85, F87).
-  if (view.phase === 'QUESTION' && (view.choice || view.typed)) {
+  // A typed question has no buzzers: `host:open` starts the answering instead (F87).
+  if (view.phase === 'QUESTION' && view.typed) {
     return { label: 'Open answers', event: 'host:open' };
   }
   // Typed answers wait for the host's marks; `host:reveal` scores them as marked (F87).

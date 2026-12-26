@@ -24,7 +24,7 @@ const look = (
 ): BuzzerLook => ({ cap, bulb, tone, mark });
 
 /**
- * Every kind's look. `null`: the buzzer is not drawn, as the choice tiles, the text box, the
+ * Every kind's look. `null`: the buzzer is not drawn, as the text box, the
  * answer card or the final result take its place.
  */
 export const BUZZER_LOOK: Record<BuzzerKind, BuzzerLook | null> = {
@@ -41,7 +41,6 @@ export const BUZZER_LOOK: Record<BuzzerKind, BuzzerLook | null> = {
   out: look('down', 'off', 'drained', 'x'),
   // The answer card stands alone at reveal (`12` § The buzzer; F159).
   revealed: null,
-  choice: null,
   typed: null,
   final: null,
 };

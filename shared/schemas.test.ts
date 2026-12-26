@@ -291,7 +291,7 @@ describe('draftSetSchema (F107)', () => {
       title: '',
       questions: [
         question({ text: '', answer: '' }),
-        question({ id: 'q2', mode: 'choice', choices: ['', 'B'], answer: '' }),
+        question({ id: 'q2', wrongChoices: ['', 'B'], answer: '' }),
       ],
     });
     expect(draftSetSchema.parse(draft)).toEqual(draft);
@@ -317,8 +317,11 @@ describe('draftSetSchema (F107)', () => {
     ['question text', set({ questions: [question({ text: 'x'.repeat(QUESTION_TEXT_MAX + 1) })] })],
     ['answer', set({ questions: [question({ answer: 'x'.repeat(ANSWER_MAX + 1) })] })],
     ['host notes', set({ questions: [question({ hostNotes: 'x'.repeat(HOST_NOTES_MAX + 1) })] })],
-    ['a choice', set({ questions: [question({ choices: ['x'.repeat(CHOICE_TEXT_MAX + 1)] })] })],
-    ['five choices', set({ questions: [question({ choices: ['a', 'b', 'c', 'd', 'e'] })] })],
+    [
+      'a choice',
+      set({ questions: [question({ wrongChoices: ['x'.repeat(CHOICE_TEXT_MAX + 1)] })] }),
+    ],
+    ['five choices', set({ questions: [question({ wrongChoices: ['a', 'b', 'c', 'd', 'e'] })] })],
     ['points', set({ questions: [question({ points: POINTS_MAX + 1 })] })],
     [
       'question count',
@@ -334,77 +337,80 @@ describe('draftSetSchema (F107)', () => {
   });
 });
 
-describe('questionSchema: choice questions', () => {
-  const choice = (overrides: Partial<Question> = {}) =>
-    question({
-      mode: 'choice',
-      choices: ['Lyon', 'Paris', 'Nice'],
-      correctChoice: 1,
-      answer: '',
-      ...overrides,
-    });
-  const parse = (q: Question) => questionSetSchema.safeParse(set({ questions: [q] }));
-  const paths = (q: Question) => {
+describe('questionSchema: wrong choices (F199)', () => {
+  const parse = (q: object) => questionSetSchema.safeParse(set({ questions: [q as Question] }));
+  const parsed = (q: object) => {
+    const result = parse(q);
+    if (!result.success) throw result.error;
+    return result.data.questions[0];
+  };
+  const paths = (q: object) => {
     const result = parse(q);
     return result.success ? [] : result.error.issues.map((i) => i.path.slice(2).join('.'));
   };
+  const paris = (overrides: object = {}) => question({ answer: 'Paris', ...overrides });
 
-  it('accepts 2 to 4 choices with a correct one, and sets the answer to its trimmed text', () => {
-    const parsed = parse(choice({ choices: [' Lyon ', ' Paris ', 'Nice'], answer: 'stale' }));
-    expect(parsed.success && parsed.data.questions[0]).toMatchObject({
-      mode: 'choice',
-      choices: ['Lyon', 'Paris', 'Nice'],
-      correctChoice: 1,
-      answer: 'Paris',
-    });
-    expect(parse(choice({ choices: ['Yes', 'No'], correctChoice: 0 })).success).toBe(true);
-    expect(parse(choice({ choices: ['A', 'B', 'C', 'D'], correctChoice: 3 })).success).toBe(true);
-  });
-
-  it('rejects a choice question without choices or without a correct choice', () => {
-    const noChoices = choice();
-    delete noChoices.choices;
-    const noCorrect = choice();
-    delete noCorrect.correctChoice;
-    expect(paths(noChoices)).toEqual(['choices']);
-    expect(paths(noCorrect)).toEqual(['correctChoice']);
-  });
-
-  it('rejects a correct choice out of range', () => {
-    expect(paths(choice({ correctChoice: 3 }))).toEqual(['correctChoice']);
-    expect(paths(choice({ choices: ['A', 'B', 'C', 'D'], correctChoice: 4 }))).toEqual([
-      'correctChoice',
+  it('takes up to 3, trimmed, and refuses a fourth, a blank and an over-long one', () => {
+    expect(parsed(paris({ wrongChoices: [' Lyon ', 'Nice', 'Metz'] }))).toEqual(
+      paris({ wrongChoices: ['Lyon', 'Nice', 'Metz'] }),
+    );
+    expect(paths(paris({ wrongChoices: ['A', 'B', 'C', 'D'] }))).toEqual(['wrongChoices']);
+    expect(paths(paris({ wrongChoices: ['A', ' '] }))).toEqual(['wrongChoices.1']);
+    expect(paths(paris({ wrongChoices: ['x'.repeat(CHOICE_TEXT_MAX + 1)] }))).toEqual([
+      'wrongChoices.0',
     ]);
-    expect(paths(choice({ correctChoice: -1 }))).toEqual(['correctChoice']);
-    expect(paths(choice({ correctChoice: 0.5 }))).toEqual(['correctChoice']);
   });
 
-  it('rejects fewer than 2 or more than 4 choices, and blank or over-long ones', () => {
-    expect(paths(choice({ choices: ['Paris'], correctChoice: 0 }))).toEqual(['choices']);
-    expect(paths(choice({ choices: ['A', 'B', 'C', 'D', 'E'], correctChoice: 0 }))).toEqual([
-      'choices',
-    ]);
-    expect(paths(choice({ choices: ['Lyon', '  ', 'Nice'] }))).toEqual(['choices.1']);
-    expect(
-      parse(choice({ choices: ['x'.repeat(CHOICE_TEXT_MAX), 'y'], correctChoice: 0 })).success,
-    ).toBe(true);
-    expect(
-      paths(choice({ choices: ['x'.repeat(CHOICE_TEXT_MAX + 1), 'y'], correctChoice: 0 })),
-    ).toEqual(['choices.0']);
+  it('drops one that repeats the answer or another, whatever its case, accents and spacing', () => {
+    expect(parsed(paris({ wrongChoices: ['PARIS ', 'Orléans', 'orleans'] }))).toEqual(
+      paris({ wrongChoices: ['Orléans'] }),
+    );
+    expect(parsed(paris({ wrongChoices: ['paris'] }))).toEqual(paris());
+    expect(parsed(paris({ wrongChoices: [] }))).toEqual(paris());
   });
 
-  it('accepts buzz and typed modes, which still need an answer', () => {
+  it('a typed question has none; both modes still need an answer', () => {
+    expect(parsed(paris({ mode: 'typed', wrongChoices: ['Lyon'] }))).toEqual(
+      paris({ mode: 'typed' }),
+    );
     expect(parse(question({ mode: 'buzz' })).success).toBe(true);
-    expect(parse(question({ mode: 'typed' })).success).toBe(true);
     expect(paths(question({ mode: 'typed', answer: ' ' }))).toEqual(['answer']);
     expect(paths(question({ mode: 'quiz' as Question['mode'] }))).toEqual(['mode']);
   });
 
-  it('drops choices left on a question that is not a choice question', () => {
-    const parsed = questionSetSchema.parse(
-      set({ questions: [question({ choices: ['Lyon', 'Paris'], correctChoice: 1 })] }),
-    );
-    expect(parsed.questions[0]).toEqual(question());
+  describe('a Choice question from before F199', () => {
+    const old = (overrides: object = {}) => ({
+      ...question({ answer: 'stale' }),
+      mode: 'choice',
+      choices: ['Lyon', ' Paris ', 'Nice'],
+      correctChoice: 1,
+      ...overrides,
+    });
+
+    it('reads as a buzz question: the correct choice is the answer, the rest are kept', () => {
+      expect(parsed(old())).toEqual(paris({ wrongChoices: ['Lyon', 'Nice'] }));
+      expect(parsed(old({ choices: ['No', 'Yes'], correctChoice: 1 }))).toEqual(
+        question({ answer: 'Yes', wrongChoices: ['No'] }),
+      );
+    });
+
+    it('with no correct choice it keeps them all and asks for the answer', () => {
+      const unmarked = old({ answer: '', choices: ['A', 'B', '', 'D'], correctChoice: undefined });
+      expect(paths(unmarked)).toEqual(['answer']);
+      expect(draftSetSchema.parse(set({ questions: [unmarked as never] })).questions[0]).toEqual(
+        question({ answer: '', wrongChoices: ['A', 'B', 'D'] }),
+      );
+    });
+
+    it('with no choices it is a plain buzz question', () => {
+      expect(parsed(old({ choices: undefined, answer: 'Paris' }))).toEqual(paris());
+    });
+
+    it('drops choices left on a question that is not a Choice question, as before', () => {
+      expect(parsed({ ...question(), choices: ['Lyon', 'Paris'], correctChoice: 1 })).toEqual(
+        question(),
+      );
+    });
   });
 });
 
@@ -492,7 +498,7 @@ describe('createRoomBodySchema', () => {
     expect(clientPayloadSchemas['host:settings'].safeParse({ teams: 1 }).success).toBe(false);
   });
 
-  it('takes 5 to 30 whole seconds for a choice question, and requires it (F85)', () => {
+  it('takes 5 to 30 whole seconds for a typed question, and requires it (F85)', () => {
     const body = (choiceSeconds: unknown) => ({
       set: set(),
       settings: { ...DEFAULT_SETTINGS, choiceSeconds },
@@ -533,13 +539,8 @@ describe('createRoomBodySchema', () => {
     expect(createRoomBodySchema.safeParse({ set: set(), settings: without }).success).toBe(false);
   });
 
-  it('player:answer takes a choice index A–D, nothing else (F85)', () => {
-    const answer = clientPayloadSchemas['player:answer'];
-    for (const choice of [0, 1, 2, 3]) expect(answer.safeParse({ choice }).success).toBe(true);
-    for (const choice of [-1, 4, 1.5, 'A', null]) {
-      expect(answer.safeParse({ choice }).success, String(choice)).toBe(false);
-    }
-    expect(answer.safeParse({}).success).toBe(false);
+  it('player:answer no longer takes a tapped choice (F199)', () => {
+    expect(clientPayloadSchemas['player:answer'].safeParse({ choice: 0 }).success).toBe(false);
   });
 
   it('player:answer takes a typed text of 1–80 characters, trimmed (F87)', () => {
@@ -682,7 +683,7 @@ describe('client event payloads', () => {
       'player:practice': {},
       'player:rename': { name: 'Ada' },
       'player:leave': {},
-      'player:answer': { choice: 3 },
+      'player:answer': { text: 'Paris' },
       'host:start': {},
       'host:open': {},
       'host:judge': { result: 'wrong' },

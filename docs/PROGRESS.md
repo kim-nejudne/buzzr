@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F199 — Multiple choice: the switch and the server (2026-12-26)
+**What changed:**
+- `RoomSettings.multipleChoice`, off by default. `Room.showChoices` keeps the setting as it was when the question came up, so a change waits for the next question.
+- A question stores `wrongChoices` (up to three) beside its answer. `server/choices.ts` shuffles them once per game; the Screen gets the correct one only at REVEAL, the host always, the phones never.
+- Mode `choice` is gone: no tap to answer and no choice scoring. `withoutChoiceMode` reads old Choice questions as buzz questions with their choices kept, in the schemas and in the browser's saved sets.
+
+**Decisions:** the F199 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** `.playtest/f199.mjs`, a game over sockets: choices without an answer before the reveal, a plain buzz and judge, an old Choice question, a question with no choices, and the switch turned off and on mid-question.
+
+**Notes for next session:** nothing draws the choices yet; F200 does. The timer and closing tests of the old Choice mode moved to `reducer.typed.test.ts`, since typed questions share that code.
+
+**Kim checks:** none yet.
+
+**How to try it:** `node .playtest/f199.mjs` with `npm run dev` running.
+
 ## F198 — Change level from Game over (2026-12-26)
 **What changed:**
 - `NextLevel` with `useNextLevel`: after a built-in category, Game over on the remote and the bar of a hosting Screen offer its Easy, Medium and Hard. The level just played is blue. A tap loads the level with the scores kept and returns the room to the lobby; the blue one asks first.

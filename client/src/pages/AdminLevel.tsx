@@ -372,7 +372,6 @@ function QuestionCard({
   const [error, setError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const base = `q-${question.id}`;
-  const choice = question.mode === 'choice';
   // A queued or running replacement owns the question until it ends.
   const pending = job?.kind === 'queued' || job?.kind === 'running';
   const article = useRef<HTMLElement>(null);
@@ -569,12 +568,6 @@ function QuestionCard({
               value={fields.answer}
               max={ANSWER_MAX}
               error={errors.answer}
-              disabled={choice}
-              hint={
-                choice
-                  ? "A choice question's answer is its correct choice. Change the choices in the full editor."
-                  : undefined
-              }
               onChange={(answer) => setFields({ ...fields, answer })}
             />
             <Field

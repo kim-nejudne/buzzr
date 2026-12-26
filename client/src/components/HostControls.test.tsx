@@ -55,7 +55,7 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     gameNumber: 1,
     teams: null,
     board: null,
-    choice: null,
+    choices: null,
     typed: null,
     showScoreboard: false,
     settings: DEFAULT_SETTINGS,

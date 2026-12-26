@@ -6,7 +6,6 @@ import type { BuzzerKind } from './buzzerState.js';
 
 const KINDS: BuzzerKind[] = [
   'idle',
-  'choice',
   'typed',
   'practice',
   'early',
@@ -38,9 +37,8 @@ describe('BUZZER_LOOK', () => {
     expect(BUZZER_LOOK[kind]).toEqual({ cap, bulb, tone, mark });
   });
 
-  it('draws no buzzer where the choices, the text box, the answer card or the final result replace it', () => {
+  it('draws no buzzer where the text box, the answer card or the final result replace it', () => {
     expect(BUZZER_LOOK.revealed).toBeNull();
-    expect(BUZZER_LOOK.choice).toBeNull();
     expect(BUZZER_LOOK.typed).toBeNull();
     expect(BUZZER_LOOK.final).toBeNull();
   });

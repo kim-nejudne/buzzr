@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_PALETTE } from '../../../shared/constants.js';
-import type { PlayerChoiceView, PlayerTypedView, PlayerView } from '../../../shared/types.js';
+import type { PlayerTypedView, PlayerView } from '../../../shared/types.js';
 import { buzzerState } from './buzzerState.js';
 
 function view(overrides: Partial<PlayerView> = {}): PlayerView {
@@ -29,7 +29,6 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     buzzTimer: null,
     results: null,
     teams: null,
-    choice: null,
     typed: null,
     // As the server sets it: the list in LOBBY only.
     lobby:
@@ -40,17 +39,6 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
   };
   // As the server sets it, unless a test says otherwise.
   return { canBuzz: canBuzzFor(base), ...base };
-}
-
-function choice(overrides: Partial<PlayerChoiceView> = {}): PlayerChoiceView {
-  return {
-    choices: ['Paris', 'Rome'],
-    answered: 0,
-    expected: 3,
-    timer: { seconds: 10 },
-    mine: null,
-    ...overrides,
-  };
 }
 
 function typed(overrides: Partial<PlayerTypedView> = {}): PlayerTypedView {
@@ -78,10 +66,10 @@ describe('buzzerState', () => {
   });
 
   it("says Click or Space for the test buzz on a mouse, in the room's language (FND-08)", () => {
-    expect(buzzerState(view(), false, null, false, null, true).label).toBe(
+    expect(buzzerState(view(), false, null, false, true).label).toBe(
       'Click or press Space to test your buzzer',
     );
-    expect(buzzerState(view({ copy: 'taglish' }), false, null, false, null, true).label).toBe(
+    expect(buzzerState(view({ copy: 'taglish' }), false, null, false, true).label).toBe(
       'I-click o pindutin ang Space para i-test ang buzzer mo',
     );
   });
@@ -99,22 +87,6 @@ describe('buzzerState', () => {
         live: false,
       });
     }
-  });
-
-  it('asks for a pick while a choice question takes answers, with no buzzer', () => {
-    const answering = view({ phase: 'ANSWERING', questionIndex: 0, choice: choice() });
-    expect(buzzerState(answering, true)).toEqual({
-      kind: 'choice',
-      label: 'Pick your answer',
-      live: false,
-    });
-  });
-
-  it('says "Answer sent" once this player picked, from the server or a local tap', () => {
-    const sent = view({ phase: 'ANSWERING', questionIndex: 0, choice: choice({ mine: 1 }) });
-    expect(buzzerState(sent, false).label).toBe('Answer sent');
-    const tapped = view({ phase: 'ANSWERING', questionIndex: 0, choice: choice() });
-    expect(buzzerState(tapped, false, null, false, 0).label).toBe('Answer sent');
   });
 
   it('a typed question shows no buzzer, so no false start before it opens (F87)', () => {
@@ -203,23 +175,17 @@ describe('buzzerState', () => {
     });
   });
 
-  it('never shows "Too early!" before a choice question opens, even with false starts on', () => {
-    const shown = view({
-      phase: 'QUESTION',
-      questionIndex: 0,
-      falseStartMs: 500,
-      choice: choice({ timer: null }),
-    });
-    expect(buzzerState(shown, true)).toEqual({ kind: 'idle', label: 'Get ready…', live: false });
-  });
-
-  it('says "Correct!" with the points at the reveal of a choice this player got right', () => {
+  it('says "Correct!" with the points at the reveal of a typed answer this player got right', () => {
     const revealed = view({
       phase: 'REVEAL',
       questionIndex: 0,
       answer: 'Rome',
       pointsThisQuestion: 100,
-      choice: choice({ timer: null, mine: 1, correctChoice: 1, counts: [1, 2] }),
+      typed: typed({
+        timer: null,
+        mine: 'Rome',
+        groups: [{ key: 'rome', text: 'Rome', playerIds: ['p1'], correct: true }],
+      }),
     });
     expect(buzzerState(revealed, false)).toEqual({
       kind: 'revealed',
@@ -230,13 +196,13 @@ describe('buzzerState', () => {
     });
   });
 
-  it('shows the right answer at the reveal of a choice this player missed or got wrong', () => {
+  it('shows the right answer at the reveal of a typed answer this player missed or got wrong', () => {
     const wrong = view({
       phase: 'REVEAL',
       questionIndex: 0,
       answer: 'Rome',
       pointsThisQuestion: -100,
-      choice: choice({ timer: null, mine: 0, correctChoice: 1, counts: [1, 2] }),
+      typed: typed({ timer: null, mine: 'Oslo', groups: [] }),
     });
     expect(buzzerState(wrong, false)).toEqual({
       kind: 'revealed',
@@ -249,7 +215,7 @@ describe('buzzerState', () => {
       phase: 'REVEAL',
       questionIndex: 0,
       answer: 'Rome',
-      choice: choice({ timer: null, correctChoice: 1, counts: [1, 2] }),
+      typed: typed({ timer: null, groups: [] }),
     });
     expect(buzzerState(none, false)).toEqual({ kind: 'revealed', label: 'Rome', live: false });
   });
@@ -564,14 +530,11 @@ describe('buzzerState in Taglish (F91)', () => {
     expect(label({ ...won, winnerId: 'p2', winnerName: null })).toBe('May naunang nag-buzz');
   });
 
-  it('labels a false start, the choice and typed answers in Taglish', () => {
+  it('labels a false start and typed answers in Taglish', () => {
     expect(label({ phase: 'QUESTION', questionIndex: 0, falseStartMs: 500 }, true)).toBe(
       'Masyadong maaga!',
     );
-    expect(label({ phase: 'ANSWERING', questionIndex: 0, choice: choice() })).toBe(
-      'Pumili ng sagot',
-    );
-    expect(label({ phase: 'ANSWERING', questionIndex: 0, choice: choice({ mine: 1 }) })).toBe(
+    expect(label({ phase: 'ANSWERING', questionIndex: 0, typed: typed({ mine: 'Paris' }) })).toBe(
       'Sent na ang sagot mo',
     );
     expect(label({ phase: 'ANSWERING', questionIndex: 0, typed: typed() })).toBe(
@@ -587,7 +550,10 @@ describe('buzzerState in Taglish (F91)', () => {
       tl({
         phase: 'REVEAL',
         questionIndex: 0,
-        choice: choice({ mine: 0, correctChoice: 0, counts: [1, 0] }),
+        typed: typed({
+          mine: 'Rome',
+          groups: [{ key: 'rome', text: 'Rome', playerIds: ['p1'], correct: true }],
+        }),
         pointsThisQuestion: 100,
       }),
       false,

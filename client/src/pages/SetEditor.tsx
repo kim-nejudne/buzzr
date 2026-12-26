@@ -20,8 +20,6 @@ import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   ANSWER_MAX,
-  CHOICE_LETTERS,
-  CHOICE_TEXT_MAX,
   DIFFICULTIES,
   HOST_NOTES_MAX,
   QUESTION_TEXT_MAX,
@@ -60,11 +58,8 @@ import { cardDomId, useCurrentCard } from '../lib/useCurrentCard.js';
 import { usePointerFine } from '../lib/usePointerFine.js';
 import { IMAGE_INPUT_TYPES, shrinkImage } from '../lib/imagePipeline.js';
 import {
-  addChoice,
   addQuestion,
-  canAddChoice,
   canAddQuestion,
-  canRemoveChoice,
   categoriesInUse,
   duplicateQuestion,
   MODE_LABELS,
@@ -76,11 +71,8 @@ import {
   QUESTION_CAP_MESSAGE,
   type QuestionErrors,
   questionErrors,
-  removeChoice,
   removeQuestion,
   reorderQuestions,
-  setChoiceText,
-  setCorrectChoice,
   setMode,
   setQuestionImage,
   titleError,
@@ -838,11 +830,6 @@ function QuestionCard({
   for (const key of ['text', 'answer', 'hostNotes'] as const) {
     if (touched.has(`${question.id}:${key}`)) shown[key] = errors[key];
   }
-  const choices = question.mode === 'choice' ? (question.choices ?? []) : null;
-  choices?.forEach((_, index) => {
-    const key = `choice${index}` as const;
-    if (touched.has(`${question.id}:${key}`)) shown[key] = errors[key];
-  });
 
   const base = `q-${question.id}`;
   const label = `Question ${number}`;
@@ -986,7 +973,6 @@ function QuestionCard({
             className={FIELD}
           >
             <option value="buzz">Buzz</option>
-            <option value="choice">Choice</option>
             <option value="typed">Typed</option>
           </select>
         </div>
@@ -1033,29 +1019,17 @@ function QuestionCard({
         )}
       </div>
 
-      {/* The answer (or the choices) beside the notes at `lg`. */}
+      {/* The answer beside the notes at `lg`. */}
       <div className="grid items-start gap-3 md:gap-4 lg:grid-cols-2">
-        {choices ? (
-          <ChoicesField
-            id={base}
-            question={question}
-            choices={choices}
-            errors={shown}
-            correctError={errors.correctChoice}
-            onChange={onChange}
-            onTouch={(index) => onTouch(`${question.id}:choice${index}`)}
-          />
-        ) : (
-          <TextField
-            id={`${base}-answer`}
-            label="Answer"
-            value={question.answer}
-            max={ANSWER_MAX}
-            error={shown.answer}
-            onChange={(answer) => onChange({ ...question, answer })}
-            onBlur={() => onTouch(`${question.id}:answer`)}
-          />
-        )}
+        <TextField
+          id={`${base}-answer`}
+          label="Answer"
+          value={question.answer}
+          max={ANSWER_MAX}
+          error={shown.answer}
+          onChange={(answer) => onChange({ ...question, answer })}
+          onBlur={() => onTouch(`${question.id}:answer`)}
+        />
         <TextField
           id={`${base}-notes`}
           {...(question.mode === 'typed' ? TYPED_NOTES : NOTES)}
@@ -1078,101 +1052,6 @@ function QuestionCard({
         </div>
       )}
     </li>
-  );
-}
-
-interface ChoicesFieldProps {
-  id: string;
-  question: Question;
-  choices: string[];
-  errors: QuestionErrors;
-  correctError: string | undefined;
-  onChange: (question: Question) => void;
-  onTouch: (index: number) => void;
-}
-
-/** A choice question's 2–4 choices, lettered A–D, with a radio for the correct one. */
-function ChoicesField({
-  id,
-  question,
-  choices,
-  errors,
-  correctError,
-  onChange,
-  onTouch,
-}: ChoicesFieldProps) {
-  return (
-    <fieldset
-      aria-describedby={`${id}-choices-hint${correctError ? ` ${id}-correct-error` : ''}`}
-      className="flex flex-col gap-2"
-    >
-      <legend className={FIELD_LABEL}>Choices</legend>
-      <p id={`${id}-choices-hint`} className={LABEL}>
-        Mark the correct one. Players see them as A to D.
-      </p>
-      {choices.map((choice, index) => {
-        const letter = CHOICE_LETTERS[index]!;
-        const inputId = `${id}-choice-${index}`;
-        const error = errors[`choice${index}`];
-        return (
-          <div key={index} className="flex flex-col gap-1">
-            {/* EDT-06: a 44px label round the radio, and a 44px ×, leave the text 220px at 375. */}
-            <div className="flex items-center gap-1">
-              <label className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-1.5">
-                <input
-                  type="radio"
-                  name={`${id}-correct`}
-                  checked={question.correctChoice === index}
-                  onChange={() => onChange(setCorrectChoice(question, index))}
-                  aria-label={`Choice ${letter} is correct`}
-                  className="size-5 shrink-0 accent-accent"
-                />
-                <span aria-hidden="true" className="w-5 font-display text-xl">
-                  {letter}
-                </span>
-                <span aria-hidden="true" className={`hidden pr-1 sm:inline ${LABEL}`}>
-                  Correct
-                </span>
-              </label>
-              <label htmlFor={inputId} className="sr-only">
-                Choice {letter}
-              </label>
-              <input
-                id={inputId}
-                value={choice}
-                maxLength={CHOICE_TEXT_MAX}
-                onChange={(event) => onChange(setChoiceText(question, index, event.target.value))}
-                onBlur={() => onTouch(index)}
-                aria-invalid={error !== undefined}
-                aria-describedby={error ? `${inputId}-error` : undefined}
-                className={`${FIELD} min-w-0 flex-1`}
-              />
-              {canRemoveChoice(question) && (
-                <button
-                  type="button"
-                  aria-label={`Remove choice ${letter}`}
-                  onClick={() => onChange(removeChoice(question, index))}
-                  className={`${BUTTON_ICON} shrink-0`}
-                >
-                  <Icon name="x" className="size-5" />
-                </button>
-              )}
-            </div>
-            <FieldError id={`${inputId}-error`} message={error} />
-          </div>
-        );
-      })}
-      <FieldError id={`${id}-correct-error`} message={correctError} />
-      {canAddChoice(question) && (
-        <button
-          type="button"
-          onClick={() => onChange(addChoice(question))}
-          className={`${BUTTON_SMALL} self-start`}
-        >
-          Add choice
-        </button>
-      )}
-    </fieldset>
   );
 }
 

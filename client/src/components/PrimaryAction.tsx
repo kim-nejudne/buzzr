@@ -31,7 +31,7 @@ const JUDGE = `flex min-h-[54px] items-center justify-center gap-1 rounded-contr
  * phase; after a buzz it becomes the red judging panel: who buzzed first, then the answer countdown
  * right above Correct / Wrong when an answer time is set. The remote keeps it in a bar stuck to the
  * bottom of the Game tab, and the other buzzes (`AlsoBuzzed`) in the content above (F98). While
- * the buzzers are open with a buzz time, or a choice question takes answers, the seconds left sit
+ * the buzzers are open with a buzz time, or a typed question takes answers, the seconds left sit
  * beside it. The server decides whether it is allowed.
  *
  * In Free play the panel is Correct / Wrong / Clear, with no Half (F187).

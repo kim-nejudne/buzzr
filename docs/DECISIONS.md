@@ -576,7 +576,7 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
   - *Final*, Host remote and hosting Screen: add "After a built-in category: Easy, Medium and Hard, the finished one highlighted. A level starts a new game with scores kept; the finished one asks first."
 - **Multiple choice (2026-12-26, F199–F203).** Proposed text:
   - *Settings*: add "Multiple choice **[default: off]**: the Screen shows a question's choices. Players still buzz and answer out loud."
-  - *Data model*: `RoomSettings` adds `multipleChoice: boolean`. `Question.mode` is `'buzz' | 'typed'`; `choices` and `correctChoice` belong to buzz questions. `ANSWERING` and `player:answer` are for typed questions only.
+  - *Data model*: `RoomSettings` adds `multipleChoice: boolean`. `Question.mode` is `'buzz' | 'typed'`; A buzz question may have `wrongChoices?: string[]`, up to three; the right choice is always its `answer`. `choices` and `correctChoice` are gone, and a set that still has them reads as buzz questions. `ANSWERING` and `player:answer` are for typed questions only.
   - *Screen view*, *Host remote*: add "With Multiple choice on, choices A to D under the question; the correct one is marked at the reveal. The remote always marks it, except under Read aloud."
   - *Set editor*: replace the Choice mode with "a buzz question may have up to three wrong choices."
   - *Admin*: add "**Add choices** writes wrong choices for a category's questions that have none, as a draft."
@@ -948,3 +948,6 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F196 | Keep scores comes after the search box and shows once the sets have loaded, not while they load | Search first is what Kim asked for. The box and the tick belong to the list, which is not there yet |
 | 2026-12-26 | F197 | The strip follows the room's language on the player's phone and stays English on the remote. It is 28px tall, under the 44px target | Same split as the rest of the copy. Holding it is optional reading, not a control the game needs, and a taller strip would take room from the buzzer |
 | 2026-12-26 | F198 | The levels sit above the ranking on the remote, and only New game stays in the action bar. The confirm replaces the three buttons with Replay and Cancel | A long ranking would push them below the fold, and a taller bar would cover a landscape phone |
+| 2026-12-26 | F199 | A question stores `wrongChoices` beside `answer`, not a list with an index of the correct one | The right choice can then never differ from the answer the host reads, and a question without choices needs no change |
+| 2026-12-26 | F199 | The order comes from a hash of the room code, game number and question, over choices sorted by text | It holds through Previous and a reconnect with nothing stored, and says nothing about which choice is right |
+| 2026-12-26 | F199 | A wrong choice that repeats the answer or another one is dropped when a set is read, not refused | The game still plays with the choices left; the editor is the place to flag it (F201) |

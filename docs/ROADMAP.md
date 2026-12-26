@@ -493,14 +493,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 **In short:** with the switch on, the Screen shows four choices with the question. Players buzz, the host calls the winner, the player says a choice out loud and the host taps Correct, Half or Wrong. Phones stay plain buzzers. The tap-to-answer Choice mode goes away.
 
-- [ ] F199 Multiple choice: the switch and the server
-  - Spec: Proposed spec changes, Multiple choice (Settings, Data model, Transitions)
-  - Done when:
-    - `RoomSettings.multipleChoice` is off by default. A change applies from the next question.
-    - With it on, a buzz question with choices carries them in the Screen and host views, in an order shuffled once per game. The correct one reaches the Screen only at REVEAL and never the phone.
-    - A question with no choices, or with the switch off, plays as a plain buzz question.
-    - Mode `choice` is gone from play: no tap to answer, no choice scoring. A saved or imported set with it reads as buzz questions that keep their choices. Typed questions are unchanged.
-  - Tests: reducer, views and schema tests for each bullet, including a mid-question change of the switch.
+- [x] F199 Multiple choice: the switch and the server
 
 - [ ] F200 Multiple choice: Screen, remote and phone
   - Spec: Proposed spec changes, Multiple choice (Screen view, Host remote)

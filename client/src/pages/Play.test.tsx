@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AVATARS,
-  CHOICE_COLORS,
   GAME_ENDED_ERROR,
   PING_INTERVAL_MS,
   PLAYER_KICKED_ERROR,
@@ -15,7 +14,6 @@ import {
   TYPED_ANSWER_MAX,
 } from '../../../shared/constants.js';
 import type {
-  PlayerChoiceView,
   PlayerResults,
   PlayerTypedView,
   PlayerView,
@@ -88,7 +86,6 @@ function playerView(overrides: Partial<PlayerView> = {}): PlayerView {
     buzzTimer: null,
     results: null,
     teams: null,
-    choice: null,
     typed: null,
     // As the server sets it: the list in LOBBY only.
     lobby:
@@ -1606,219 +1603,6 @@ describe('Play with teams', () => {
   });
 });
 
-describe('Play choice questions (F86)', () => {
-  const CHOICES = ['Sydney', 'Canberra', 'Melbourne', 'Perth'];
-
-  async function joined() {
-    stubExists(true);
-    savePlayer('WXYZ', { playerId: 'p1', name: 'Ana' });
-    const { sockets } = renderPlay();
-    await vi.waitFor(() => expect(sockets).toHaveLength(1));
-    return sockets[0]!;
-  }
-
-  function choiceView(
-    choice: Partial<PlayerChoiceView> = {},
-    overrides: Partial<PlayerView> = {},
-  ): PlayerView {
-    return playerView({
-      phase: 'ANSWERING',
-      questionIndex: 0,
-      openingCounter: 1,
-      choice: {
-        choices: CHOICES,
-        answered: 0,
-        expected: 3,
-        timer: { seconds: 10 },
-        mine: null,
-        ...choice,
-      },
-      ...overrides,
-    });
-  }
-
-  const choiceButton = (text: string) =>
-    screen.getByRole('button', { name: new RegExp(text) }) as HTMLButtonElement;
-  const choiceButtons = () =>
-    within(screen.getByRole('list', { name: 'Choices' })).getAllByRole('button');
-  const status = () => screen.getByRole('heading', { level: 1 });
-  const answers = (socket: FakeSocket) => socket.emitted.filter((e) => e.event === 'player:answer');
-
-  function stubVibrate() {
-    const vibrate = vi.fn(() => true);
-    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
-    return vibrate;
-  }
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, 'vibrate');
-  });
-
-  it('shows a big lettered button per choice, in its colour, in place of BUZZ', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView());
-    expect(choiceButtons().map((b) => b.textContent)).toEqual([
-      'ASydney',
-      'BCanberra',
-      'CMelbourne',
-      'DPerth',
-    ]);
-    const probe = document.createElement('span');
-    probe.style.backgroundColor = CHOICE_COLORS[1];
-    // The colour is on the letter's square; the tile is the well.
-    const letter = choiceButton('Canberra').querySelector<HTMLElement>('[data-choice-letter]')!;
-    expect(letter.style.backgroundColor).toBe(probe.style.backgroundColor);
-    expect(choiceButton('Canberra').className).toContain('bg-surface');
-    expect(screen.queryByRole('button', { name: 'BUZZ' })).toBeNull();
-    expect(status().textContent).toBe('Pick your answer');
-  });
-
-  it('a tap sends player:answer, marks the pick at once and says "Answer sent"', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView());
-    fireEvent.click(choiceButton('Canberra'));
-
-    expect(answers(socket).map((e) => e.payload)).toEqual([{ choice: 1 }]);
-    expect(choiceButton('Canberra').getAttribute('aria-pressed')).toBe('true');
-    expect(choiceButton('Canberra').textContent).toContain('Your pick');
-    expect(choiceButton('Sydney').getAttribute('aria-pressed')).toBe('false');
-    expect(status().textContent).toBe('Answer sent');
-  });
-
-  it('keeps the pick marked from the server’s snapshot, as after a refresh', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView({ mine: 2, answered: 1 }));
-    expect(choiceButton('Melbourne').getAttribute('aria-pressed')).toBe('true');
-    expect(status().textContent).toBe('Answer sent');
-  });
-
-  it('a second tap on another choice changes the pick; the same one again sends nothing', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView());
-    fireEvent.click(choiceButton('Sydney'));
-    fireEvent.click(choiceButton('Sydney'));
-    fireEvent.click(choiceButton('Perth'));
-    expect(answers(socket).map((e) => e.payload)).toEqual([{ choice: 0 }, { choice: 3 }]);
-    expect(choiceButton('Perth').getAttribute('aria-pressed')).toBe('true');
-    expect(choiceButton('Sydney').getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('a refused answer drops the mark and shows why', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView());
-    fireEvent.click(choiceButton('Sydney'));
-    act(() => answers(socket)[0]!.ack({ ok: false, error: 'Answers are closed' }));
-    expect(choiceButton('Sydney').getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('alert').textContent).toBe('Answers are closed');
-    expect(status().textContent).toBe('Pick your answer');
-  });
-
-  it('counts the answer time down', async () => {
-    const socket = await joined();
-    vi.useFakeTimers();
-    socket.fire('state', choiceView());
-    const timer = () => screen.getByRole('timer', { name: 'Time to answer' });
-    expect(timer().textContent).toBe('10seconds to answer');
-    act(() => vi.advanceTimersByTime(9000));
-    expect(timer().textContent).toBe('1second to answer');
-  });
-
-  it('shows the choices but takes no tap before the answering opens, and never "Too early!"', async () => {
-    const socket = await joined();
-    socket.fire(
-      'state',
-      choiceView({ timer: null }, { phase: 'QUESTION', openingCounter: 0, falseStartMs: 500 }),
-    );
-    expect(choiceButtons()).toHaveLength(4);
-    expect(choiceButtons().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
-    fireEvent.click(choiceButton('Sydney'));
-    fireEvent.keyDown(window, { code: 'Space' });
-    expect(
-      socket.emitted.filter((e) => e.event.startsWith('player:') && e.event !== 'player:join'),
-    ).toEqual([]);
-    expect(status().textContent).toBe('Get ready…');
-  });
-
-  it('at the reveal says "Correct! +100" when the pick was right, the correct choice checked', async () => {
-    const socket = await joined();
-    socket.fire(
-      'state',
-      choiceView(
-        { timer: null, mine: 1, correctChoice: 1, counts: [1, 2, 0, 0], answered: 3 },
-        { phase: 'REVEAL', answer: 'Canberra', pointsThisQuestion: 100 },
-      ),
-    );
-    const card = screen.getByRole('region', { name: 'Answer' });
-    expect(within(card).getByText('Your answer')).toBeTruthy();
-    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('Correct!');
-    expect(within(card).getByText('+100').closest('[data-points-chip]')!.className).toContain(
-      'text-win',
-    );
-    expect(choiceButton('Canberra').dataset.correct).toBe('true');
-    expect(choiceButton('Canberra').textContent).toBe('BCanberra, correctYour pick');
-    expect(choiceButtons().every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
-  });
-
-  it('at the reveal shows the right answer when the pick was wrong or missing', async () => {
-    const socket = await joined();
-    socket.fire(
-      'state',
-      choiceView(
-        { timer: null, mine: 0, correctChoice: 1, counts: [1, 2, 0, 0], answered: 3 },
-        { phase: 'REVEAL', answer: 'Canberra' },
-      ),
-    );
-    const card = screen.getByRole('region', { name: 'Answer' });
-    expect(within(card).getByRole('heading', { level: 1 }).textContent).toBe('Canberra');
-    expect(choiceButton('Sydney').textContent).toContain('Your pick');
-    expect(choiceButton('Sydney').className).toContain('opacity-50');
-    expect(choiceButton('Canberra').dataset.correct).toBe('true');
-  });
-
-  it('marks no choice correct before the reveal', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView({ mine: 1 }));
-    expect(document.querySelector('[data-correct]')).toBeNull();
-    expect(screen.queryByText(/correct/i)).toBeNull();
-  });
-
-  it('vibrates for a right or wrong pick when the answers close, and not for no pick', async () => {
-    const vibrate = stubVibrate();
-    const socket = await joined();
-    const reveal = (mine: number | null) =>
-      choiceView(
-        { timer: null, mine, correctChoice: 1, counts: [0, 1, 0, 0] },
-        { phase: 'REVEAL', answer: 'Canberra' },
-      );
-
-    socket.fire('state', choiceView({ mine: 1 }));
-    socket.fire('state', reveal(1));
-    expect(vibrate).toHaveBeenLastCalledWith([60, 80, 60]);
-
-    socket.fire('state', choiceView({ mine: 0 }, { questionIndex: 1 }));
-    socket.fire('state', reveal(0));
-    expect(vibrate).toHaveBeenLastCalledWith(400);
-
-    vibrate.mockClear();
-    socket.fire('state', choiceView({}, { questionIndex: 2 }));
-    socket.fire('state', reveal(null));
-    expect(vibrate).not.toHaveBeenCalled();
-  });
-
-  it('does not vibrate on joining straight into a reveal', async () => {
-    const vibrate = stubVibrate();
-    const socket = await joined();
-    socket.fire(
-      'state',
-      choiceView(
-        { timer: null, mine: 1, correctChoice: 1, counts: [0, 1, 0, 0] },
-        { phase: 'REVEAL', answer: 'Canberra' },
-      ),
-    );
-    expect(vibrate).not.toHaveBeenCalled();
-  });
-});
-
 describe('Play typed questions (F88)', () => {
   async function joined() {
     stubExists(true);
@@ -2124,21 +1908,8 @@ describe('Play in Taglish (F91)', () => {
     expect(within(form).getByRole('alert').textContent).toBe('Ilagay ang pangalan mo');
   });
 
-  it('a choice marks "Pinili mo", and a typed question asks in Taglish with I-send', async () => {
+  it('a typed question asks in Taglish with I-send', async () => {
     const socket = await joined();
-    const choice: PlayerChoiceView = {
-      choices: ['Sydney', 'Canberra'],
-      answered: 1,
-      expected: 3,
-      timer: { seconds: 10 },
-      mine: 1,
-    };
-    socket.fire(
-      'state',
-      playerView({ copy: 'taglish', phase: 'ANSWERING', questionIndex: 0, choice }),
-    );
-    expect(status().textContent).toBe('Sent na ang sagot mo');
-    expect(screen.getByRole('button', { name: /Canberra/ }).textContent).toContain('Pinili mo');
     const typed: PlayerTypedView = {
       answered: 0,
       expected: 3,
@@ -2157,14 +1928,13 @@ describe('Play in Taglish (F91)', () => {
 
   it('the reveal says "Tama!" under "Sagot mo", and a miss shows the answer under "Sagot"', async () => {
     const socket = await joined();
-    const choice: PlayerChoiceView = {
-      choices: ['Sydney', 'Canberra'],
+    const typed: PlayerTypedView = {
       answered: 3,
       expected: 3,
-      timer: { seconds: 10 },
-      mine: 1,
-      correctChoice: 1,
-      counts: [2, 1],
+      timer: null,
+      closed: true,
+      mine: 'Canberra',
+      groups: [{ key: 'canberra', text: 'Canberra', playerIds: ['p1'], correct: true }],
     };
     socket.fire(
       'state',
@@ -2172,7 +1942,7 @@ describe('Play in Taglish (F91)', () => {
         copy: 'taglish',
         phase: 'REVEAL',
         questionIndex: 0,
-        choice,
+        typed,
         pointsThisQuestion: 100,
         answer: 'Canberra',
       }),
@@ -2354,38 +2124,6 @@ describe('Play on short screens (F96)', () => {
     expect(classes(stage())).toContain('short:grid-cols-1');
   });
 
-  it('a choice question shows the four choices as a 2×2 grid on the right', async () => {
-    const socket = await joined();
-    socket.fire(
-      'state',
-      playerView({
-        phase: 'ANSWERING',
-        questionIndex: 0,
-        openingCounter: 1,
-        choice: {
-          choices: ['Sydney', 'Canberra', 'Melbourne', 'Perth'],
-          answered: 0,
-          expected: 3,
-          timer: { seconds: 10 },
-          mine: 1,
-        },
-      }),
-    );
-    const list = screen.getByRole('list', { name: 'Choices' });
-    expectTwoColumns(list);
-    expect(classes(stage())).toContain('short:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
-    expect(classes(list)).toEqual(
-      expect.arrayContaining(['short:grid', 'short:grid-cols-2', 'short:overflow-visible']),
-    );
-    const buttons = within(list).getAllByRole('button');
-    expect(buttons).toHaveLength(4);
-    for (const button of buttons) expect(classes(button)).toContain('short:min-h-14');
-    // The pick's badge moves onto the tile's top edge.
-    expect(classes(within(buttons[1]!).getByText('Your pick'))).toContain('short:absolute');
-    const timer = screen.getByRole('timer', { name: 'Time to answer' });
-    expect(classes(timer.parentElement!)).toContain('short:col-start-1');
-  });
-
   it('a typed answer is one row, and focusing it moves the box to the top', async () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
@@ -2513,19 +2251,12 @@ describe('Play on tablet and desktop (F97)', () => {
   const spaceHint = () => document.querySelector<HTMLElement>('[data-space-hint]');
   const open = (overrides: Partial<PlayerView> = {}) =>
     playerView({ phase: 'OPEN', questionIndex: 0, openingCounter: 1, ...overrides });
-  const choiceView = (overrides: Partial<PlayerChoiceView> = {}) =>
+  const typedView = () =>
     playerView({
       phase: 'ANSWERING',
       questionIndex: 0,
       openingCounter: 1,
-      choice: {
-        choices: ['Sydney', 'Canberra', 'Melbourne', 'Perth'],
-        answered: 0,
-        expected: 3,
-        timer: { seconds: 10 },
-        mine: null,
-        ...overrides,
-      },
+      typed: { answered: 0, expected: 3, timer: { seconds: 10 }, closed: false, mine: null },
     });
 
   /** A mouse: `usePointerFine()` matches. */
@@ -2592,27 +2323,6 @@ describe('Play on tablet and desktop (F97)', () => {
     expect(css).not.toMatch(/\.lit-buzzer \{[^}]*box-shadow/);
   });
 
-  it('from md the choices are a 2×2 grid, A/B over C/D in the Screen’s tile colours', async () => {
-    const socket = await joined();
-    socket.fire('state', choiceView({ mine: 2 }));
-    const list = screen.getByRole('list', { name: 'Choices' });
-    expect(classes(list)).toEqual(
-      expect.arrayContaining(['md:grid', 'md:grid-cols-2', 'md:max-w-2xl']),
-    );
-    const buttons = within(list).getAllByRole('button');
-    expect(buttons.map((button) => button.textContent?.[0])).toEqual(['A', 'B', 'C', 'D']);
-    buttons.forEach((button, index) => {
-      // Normalised the same way, as jsdom reports the colour as rgb().
-      const screenColour = document.createElement('span');
-      screenColour.style.backgroundColor = CHOICE_COLORS[index]!;
-      const letter = button.querySelector<HTMLElement>('[data-choice-letter]')!;
-      expect(letter.style.backgroundColor).toBe(screenColour.style.backgroundColor);
-      expect(classes(button)).toContain('md:h-full');
-    });
-    // The pick's badge stays.
-    expect(within(buttons[2]!).getByText('Your pick')).toBeTruthy();
-  });
-
   it('on a mouse, the Space key shows under the buzzer in the lobby and while buzzers are open', async () => {
     stubPointerFine();
     const socket = await joined();
@@ -2637,7 +2347,7 @@ describe('Play on tablet and desktop (F97)', () => {
       playerView({ phase: 'QUESTION', questionIndex: 0 }),
       open({ phase: 'BUZZED', hasBuzzed: true, winnerId: 'p1', winnerName: 'Ana' }),
       open({ phase: 'BUZZED', winnerId: 'p2', winnerName: 'Ben' }),
-      choiceView(),
+      typedView(),
     ]) {
       socket.fire('state', view);
       expect(spaceHint(), view.phase).toBeNull();
@@ -2674,7 +2384,7 @@ describe('Play on tablet and desktop (F97)', () => {
     expect(buttonsWithNoHover()).toEqual([]);
   });
 
-  it('every button responds to hover: the live buzzers, choices, typed, rename, armed menu and Final', async () => {
+  it('every button responds to hover: the live buzzers, typed, rename, armed menu and Final', async () => {
     const socket = await joined();
     // The Lit buzzer's hover lifts its cap (index.css `.lit-buzzer[data-cap='up']:hover`).
     socket.fire('state', playerView());
@@ -2683,8 +2393,6 @@ describe('Play on tablet and desktop (F97)', () => {
     socket.fire('state', open());
     expect(buzzer().dataset.cap).toBe('up');
 
-    socket.fire('state', choiceView());
-    expect(buttonsWithNoHover()).toEqual([]);
     socket.fire(
       'state',
       playerView({

@@ -211,7 +211,6 @@ describe('reduce: the board between questions', () => {
     { type: 'host:judge', result: 'correct' },
     { type: 'host:undo' },
     { type: 'host:markTyped', groups: ['x'] },
-    { type: 'player:answer', playerId: 'p1', choice: 0 },
     { type: 'player:answer', playerId: 'p1', text: 'x' },
     { type: 'player:practice', playerId: 'p1' },
   ])('refuses $type in BOARD', (action) => {

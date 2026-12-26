@@ -50,25 +50,22 @@ describe('checkPlayable', () => {
     );
   });
 
-  it('names the choice question with a blank choice or no correct choice', () => {
-    const choice: Question = {
-      ...good,
-      mode: 'choice',
-      choices: ['Yes', 'No'],
-      correctChoice: 0,
-    };
-    expect(errorOf(withQuestions([good, { ...choice, choices: ['Yes', ' '] }]))).toBe(
-      'Question 2 needs 2 to 4 choices, each filled in.',
-    );
-    const unmarked = { ...choice, answer: '' };
-    delete unmarked.correctChoice;
-    expect(errorOf(withQuestions([unmarked]))).toBe('Question 1 needs its correct choice marked.');
+  it('names the question with a blank or a fourth wrong choice (F199)', () => {
+    const error = 'Question 2 needs up to 3 wrong choices, each filled in.';
+    const wrong = (...wrongChoices: string[]) =>
+      errorOf(withQuestions([good, { ...good, id: 'q2', wrongChoices }]));
+    expect(wrong('No', ' ')).toBe(error);
+    expect(wrong('A', 'B', 'C', 'D')).toBe(error);
   });
 
-  it('a choice question plays with the correct choice as its answer', () => {
-    const choice: Question = { ...good, mode: 'choice', choices: ['No', 'Yes'], correctChoice: 1 };
-    const checked = checkPlayable(withQuestions([{ ...choice, answer: '' }]));
-    expect(checked.ok && checked.set.questions[0]).toEqual(choice);
+  it('an old Choice question plays as a buzz question with its choices kept (F199)', () => {
+    const old = { ...good, answer: '', mode: 'choice', choices: ['No', 'Yes'], correctChoice: 1 };
+    const checked = checkPlayable(withQuestions([old as unknown as Question]));
+    expect(checked.ok && checked.set.questions[0]).toEqual({
+      ...good,
+      answer: 'Yes',
+      wrongChoices: ['No'],
+    });
   });
 
   it('names the question and field for any other problem', () => {

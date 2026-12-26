@@ -4,8 +4,6 @@ import {
   APP_NAME,
   AVATARS,
   BUZZ_SECONDS_CHOICES,
-  CHOICES_MAX,
-  CHOICES_MIN,
   CHOICE_COLORS,
   CHOICE_LETTERS,
   CHOICE_SECONDS_DEFAULT,
@@ -20,6 +18,7 @@ import {
   ROOM_CODE_LENGTH,
   TEAMS,
   TEAM_COUNT_CHOICES,
+  WRONG_CHOICES_MAX,
 } from './constants.js';
 
 describe('shared constants', () => {
@@ -50,7 +49,7 @@ describe('shared constants', () => {
     expect(ROOM_CODE_ALPHABET).toHaveLength(23);
   });
 
-  it('defaults to no penalty, manual buzzer opening, no automatic scoreboard, no answer or buzz timer, no false start, the standings rail on, teams off, 10 s for a choice question and English', () => {
+  it('defaults to no penalty, manual buzzer opening, no automatic scoreboard, no answer or buzz timer, no false start, the standings rail on, teams off, 10 s for a typed question, English and Multiple choice off', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       wrongPenalty: false,
       autoOpenBuzzers: false,
@@ -63,6 +62,7 @@ describe('shared constants', () => {
       choiceSeconds: 10,
       copy: 'en',
       freePlayPoints: 1,
+      multipleChoice: false,
     });
   });
 
@@ -102,10 +102,9 @@ describe('shared constants', () => {
   });
 
   it('allows 2 to 4 choices, one letter A–D each', () => {
-    expect([CHOICES_MIN, CHOICES_MAX]).toEqual([2, 4]);
     expect(CHOICE_LETTERS).toEqual(['A', 'B', 'C', 'D']);
-    expect(CHOICE_LETTERS).toHaveLength(CHOICES_MAX);
-    expect(CHOICE_COLORS).toHaveLength(CHOICES_MAX);
-    expect(new Set(CHOICE_COLORS).size).toBe(CHOICES_MAX);
+    expect(CHOICE_LETTERS).toHaveLength(WRONG_CHOICES_MAX + 1);
+    expect(CHOICE_COLORS).toHaveLength(WRONG_CHOICES_MAX + 1);
+    expect(new Set(CHOICE_COLORS).size).toBe(WRONG_CHOICES_MAX + 1);
   });
 });

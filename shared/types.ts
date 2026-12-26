@@ -34,15 +34,15 @@ export interface Question {
   id: string;
   text: string; // may be '' if imageId is set
   imageId?: string; // key into the image store
-  answer: string; // for a choice question, the correct choice's text
+  answer: string;
   hostNotes?: string;
   points: number; // default 100
   mode?: QuestionMode; // default 'buzz'
-  choices?: string[]; // choice questions: 2–4
-  correctChoice?: number; // choice questions: index into choices
+  // SPEC-QUESTION: the spec has `choices` and `correctChoice`; see DECISIONS (F199).
+  wrongChoices?: string[]; // buzz questions: up to 3, shown with the answer when Multiple choice is on
 }
 
-export type QuestionMode = 'buzz' | 'choice' | 'typed';
+export type QuestionMode = 'buzz' | 'typed';
 
 // ---------- Server room state (in memory) ----------
 
@@ -52,7 +52,7 @@ export type Phase =
   | 'OPEN' // buzzers open
   | 'COLLECTING' // first buzz received, 150 ms window
   | 'BUZZED' // winner shown, waiting for host judgement
-  | 'ANSWERING' // choice or typed question: every player answers (F85, F87)
+  | 'ANSWERING' // typed question: every player answers (F87)
   | 'BOARD' // category board: host picks the next tile (F89)
   | 'REVEAL' // answer shown
   | 'FINAL';
@@ -125,9 +125,10 @@ export interface RoomSettings {
   falseStartMs: FalseStartMs; // default 0 = off
   showStandings: boolean; // default true: the Screen's top-5 rail during a question
   teams: TeamCount; // default 0 = off
-  choiceSeconds: number; // 5–30, default 10: how long a choice question takes answers (F85)
+  choiceSeconds: number; // 5–30, default 10: how long a typed question takes answers (F85, F87)
   copy: CopyLanguage; // default 'en': the phone's and the Screen's language (F91)
   freePlayPoints: FreePlayPoints; // default 1: points per round, used in Free play only (F185)
+  multipleChoice: boolean; // default false: the Screen shows a question's choices (F199)
 }
 
 /** The buzz winner's answer time. `endsAt` is wall-clock ms and never leaves the server. */
@@ -143,7 +144,7 @@ export interface BuzzTimer {
   endsAt: number;
 }
 
-/** The time left to answer a choice question. `endsAt` is wall-clock ms and never leaves the server. */
+/** The time left to answer a typed question. `endsAt` is wall-clock ms and never leaves the server. */
 export interface AnsweringTimer {
   seconds: number;
   endsAt: number;
@@ -185,8 +186,7 @@ export interface Room {
   undo: UndoPoint[]; // one per judgement of this question, newest last
   answerTimer: AnswerTimer | null; // set in BUZZED while the winner's answer time runs
   buzzTimer: BuzzTimer | null; // set in OPEN while the buzz time runs
-  // SPEC-QUESTION: answers and answeringTimer are not in the spec's Room; see DECISIONS (F85).
-  answers: Record<string, number>; // playerId → choice index, this question's choice answers
+  // SPEC-QUESTION: answeringTimer is not in the spec's Room; see DECISIONS (F85).
   answeringTimer: AnsweringTimer | null; // set in ANSWERING while the answer time runs
   // SPEC-QUESTION: typed is not in the spec's Room; see DECISIONS (F87).
   typed: TypedAnswers | null; // set from ANSWERING on a typed question until the question changes
@@ -195,6 +195,8 @@ export interface Room {
   autoOpenAt: number | null;
   hostDevices: number; // connected host remotes (not a Screen holding the token)
   gameNumber: number; // 1 for the room's first game; `host:newGame` adds 1 (F76)
+  // SPEC-QUESTION: showChoices is not in the spec's Room; see DECISIONS (F199).
+  showChoices: boolean; // `multipleChoice` as it was when the current question came up
   usedQuestionIds: string[]; // category board tiles already picked this game (F89)
   showScoreboard: boolean; // overlay, independent of phase
   createdAt: number;
@@ -250,36 +252,16 @@ export type AnswerTimerView = Pick<AnswerTimer, 'seconds' | 'up'>;
 /** The buzz timer as clients see it: the clients count down `seconds` themselves. */
 export type BuzzTimerView = Pick<BuzzTimer, 'seconds'>;
 
-/** The choice answer timer as clients see it, as for the buzz timer. */
+/** The typed answer timer as clients see it, as for the buzz timer. */
 export type AnsweringTimerView = Pick<AnsweringTimer, 'seconds'>;
 
 /**
- * A choice question as a view shows it, whenever one is the current question (F85). `answered` of
- * `expected` is "N of M answered": `expected` counts connected players and anyone who answered, so
- * the question closes when the two meet. `correctChoice` and `counts` reach the Screen and phones
- * only at REVEAL; the host always has them.
+ * A buzz question's choices as a view shows them, A first, when Multiple choice is on (F199).
+ * `correct` is the answer's place among them: the Screen gets it only at REVEAL, the host always.
  */
-export interface ChoiceView {
-  choices: string[];
-  answered: number;
-  expected: number;
-  /** The answer time, in ANSWERING only; each device counts down from the snapshot. */
-  timer: AnsweringTimerView | null;
-  correctChoice?: number;
-  /** How many players picked each choice, in choice order. */
-  counts?: number[];
-}
-
-/** The host's choice view: everything, including who picked what. */
-export interface HostChoiceView extends ChoiceView {
-  correctChoice: number;
-  counts: number[];
-  answers: Record<string, number>;
-}
-
-/** The phone's choice view, with this player's own pick. */
-export interface PlayerChoiceView extends ChoiceView {
-  mine: number | null;
+export interface ChoicesView {
+  texts: string[];
+  correct?: number;
 }
 
 /** Players whose typed answers normalise to the same `key`; `text` is the commonest spelling. */
@@ -292,7 +274,8 @@ export interface TypedGroup {
 
 /**
  * A typed question as a view shows it, whenever one is the current question (F87). `answered` of
- * `expected` is as for `ChoiceView`. `closed` is true once the answers are locked. The groups reach
+ * `expected` is "N of M answered": `expected` counts connected players
+ * and anyone who answered, so the answers lock when the two meet. `closed` is true once the answers are locked. The groups reach
  * the Screen and phones only at REVEAL; the host always has them.
  */
 export interface TypedView {
@@ -374,8 +357,8 @@ export interface ScreenView extends SharedRoomView {
   nextImageId: string | null;
   /** Connected host remotes, not counting the Screen itself: the lobby folds its settings then. */
   hostDevices: number;
-  /** The current question's choices; null unless it is a choice question (F85). */
-  choice: ChoiceView | null;
+  /** The current question's choices; null when it shows none (F199). */
+  choices: ChoicesView | null;
   /** The current typed question's progress; null unless it is a typed question (F87). */
   typed: TypedView | null;
 }
@@ -389,7 +372,7 @@ export interface HostView extends SharedRoomView {
   players: (RankedPlayer & { rttMs: number })[];
   buzzes: Buzz[];
   judgements: Judgement[];
-  choice: HostChoiceView | null;
+  choices: Required<ChoicesView> | null;
   typed: HostTypedView | null;
 }
 
@@ -441,8 +424,6 @@ export interface PlayerView {
   results: PlayerResults | null;
   /** As `SharedRoomView.teams`: every team, so the phone can show its own and its rank (F81). */
   teams: TeamView[] | null;
-  /** The current question's choices and this player's pick; null unless it is a choice question. */
-  choice: PlayerChoiceView | null;
   /** The current typed question and this player's answer; null unless it is a typed question. */
   typed: PlayerTypedView | null;
   answer?: string;
@@ -490,7 +471,7 @@ export interface ClientPayloads {
   'player:practice': Record<string, never>;
   'player:rename': { name: string };
   'player:leave': Record<string, never>;
-  'player:answer': { choice: number } | { text: string };
+  'player:answer': { text: string };
   'host:start': Record<string, never>;
   'host:open': Record<string, never>;
   'host:judge': { result: JudgeResult };

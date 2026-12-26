@@ -1,13 +1,5 @@
 import { useRef, type CSSProperties } from 'react';
-import { CHOICE_COLORS, CHOICE_LETTERS } from '../../../shared/constants.js';
-import type {
-  BuzzGap,
-  ChoiceView,
-  Phase,
-  RankedPlayer,
-  ScreenView,
-  TypedView,
-} from '../../../shared/types.js';
+import type { BuzzGap, Phase, RankedPlayer, ScreenView, TypedView } from '../../../shared/types.js';
 import { imageUrl } from '../lib/api.js';
 import { useCopy } from '../lib/copy.js';
 import { signedPoints } from '../lib/results.js';
@@ -76,7 +68,7 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
   const text = question.text.trim();
   const winner = view.players.find((p) => p.id === view.winnerId);
   // The buzz banner runs the stage's full width, under the question and the rail (`12` F178).
-  const banner = !view.choice && !view.typed && view.phase === 'BUZZED' ? winner : undefined;
+  const banner = !view.typed && view.phase === 'BUZZED' ? winner : undefined;
   const judgedWrong = banner !== undefined && view.lockedOut.includes(banner.id);
 
   return (
@@ -114,11 +106,7 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
               )}
             </div>
           </section>
-          {view.choice ? (
-            // A choice question shows its tiles in place of the buzzer status, the lit tile in
-            // place of the answer at REVEAL, and nobody's name: several players may be right (F86).
-            <ChoiceBoard choice={view.choice} phase={view.phase} countdown={answeringCountdown} />
-          ) : view.typed ? (
+          {view.typed ? (
             // A typed question has no buzzers; at REVEAL every player marked right is named (F88).
             <TypedBoard
               typed={view.typed}
@@ -216,82 +204,7 @@ function BuzzTimeRing({ countdown, seconds }: { countdown: AnswerCountdown; seco
   );
 }
 
-/**
- * A choice question's 2–4 tiles in a 2×2 grid, each the well on a 2px rule edge with its letter on
- * a square in its A–D colour (F86, `screen-choice-1080.png`). While answers are taken, the time left
- * and "N of M answered" sit under them. At REVEAL the correct tile turns blue with a check, the
- * others dim, and each shows how many picked it. Before REVEAL the view carries neither
- * the correct choice nor the counts, so nothing here can give the answer away.
- */
-function ChoiceBoard({
-  choice,
-  phase,
-  countdown,
-}: {
-  choice: ChoiceView;
-  phase: Phase;
-  countdown: AnswerCountdown | null;
-}) {
-  const revealed = choice.correctChoice !== undefined;
-  const t = useCopy();
-  return (
-    <section aria-label="Choices" className="flex shrink-0 flex-col gap-[2.4cqh]">
-      <ol className="grid grid-cols-2 gap-x-[min(2.5cqw,4.4cqh)] gap-y-[3cqh]">
-        {choice.choices.map((text, index) => {
-          const correct = revealed && index === choice.correctChoice;
-          const count = choice.counts?.[index];
-          return (
-            <li
-              key={index}
-              data-choice={CHOICE_LETTERS[index]}
-              data-correct={correct || undefined}
-              className={`flex min-w-0 items-center gap-[min(1.4cqw,2.49cqh)] border-2 px-[min(1.4cqw,2.49cqh)] py-[1.6cqh] transition-opacity ${
-                correct
-                  ? 'border-accent-2 bg-accent-2 text-accent-2-ink'
-                  : `border-edge bg-surface text-ink ${revealed ? 'opacity-35' : ''}`
-              }`}
-            >
-              {/* Ground type on the colour, as on the phone's tiles (F176). */}
-              <span
-                style={{ backgroundColor: CHOICE_COLORS[index] }}
-                className="grid size-[max(1.4em,min(4.4cqw,7.8cqh))] shrink-0 place-items-center font-display text-[max(var(--screen-min-body),min(2.9cqw,5.1cqh))] leading-none text-bg"
-              >
-                {CHOICE_LETTERS[index]}
-              </span>
-              <span className="min-w-0 flex-1 text-[max(var(--screen-min-body),min(2.4cqw,4.3cqh))] leading-tight font-semibold break-words">
-                {text}
-              </span>
-              {correct && (
-                <>
-                  <span className="sr-only">, correct</span>
-                  <Icon name="check" className="size-[min(3.4cqw,6cqh)] shrink-0" />
-                </>
-              )}
-              {count !== undefined && (
-                <span
-                  data-count
-                  className={`min-w-[1.8em] shrink-0 bg-shade px-[min(0.8cqw,1.43cqh)] py-[0.4cqh] text-center text-[max(var(--screen-min-body),min(2.4cqw,4.3cqh))] leading-tight text-ink ${SMALL_FIGURE}`}
-                >
-                  {count}
-                  <span className="sr-only"> picked</span>
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {phase === 'ANSWERING' && (
-        <AnsweringProgress
-          countdown={countdown}
-          status={t('answeredOf', { answered: choice.answered, expected: choice.expected })}
-        />
-      )}
-      {phase === 'QUESTION' && <AnswersPill label={t('answersLocked')} />}
-    </section>
-  );
-}
-
-/** The time left to answer in a round amber pill, and how many have answered (F86, F88). */
+/** The time left to answer in a round amber pill, and how many have answered (F88). */
 function AnsweringProgress({
   countdown,
   status,

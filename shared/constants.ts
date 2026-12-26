@@ -166,7 +166,7 @@ export const FREE_PLAY_POINTS_CHOICES = [
   1, 5, 10, 100,
 ] as const satisfies readonly FreePlayPoints[];
 
-/** How long a choice question takes answers, in seconds (F85). */
+/** How long a typed question takes answers, in seconds (F85, F87). */
 export const CHOICE_SECONDS_MIN = 5;
 export const CHOICE_SECONDS_MAX = 30;
 export const CHOICE_SECONDS_DEFAULT = 10;
@@ -183,6 +183,7 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   choiceSeconds: CHOICE_SECONDS_DEFAULT,
   copy: 'en',
   freePlayPoints: 1,
+  multipleChoice: false,
 };
 
 /** The phone and Screen languages, in the Settings tab's order (F91). */
@@ -208,13 +209,9 @@ export const HOST_NOTES_MAX = 500; // DECISIONS #11
 export const QUESTION_LONG_TEXT = 150;
 export const DEFAULT_POINTS = 100;
 /** A question's mode; absent means buzz. */
-export const QUESTION_MODES = [
-  'buzz',
-  'choice',
-  'typed',
-] as const satisfies readonly QuestionMode[];
-export const CHOICES_MIN = 2;
-export const CHOICES_MAX = 4;
+export const QUESTION_MODES = ['buzz', 'typed'] as const satisfies readonly QuestionMode[];
+/** A question's wrong choices, shown with its answer when Multiple choice is on (F199). */
+export const WRONG_CHOICES_MAX = 3;
 export const CHOICE_TEXT_MAX = 80;
 /** A category board's columns (F89); each column's title shares the set category's limit. */
 export const BOARD_COLUMNS_MIN = 2;

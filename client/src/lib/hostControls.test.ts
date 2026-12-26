@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardView, ChoiceView, Phase, TypedView } from '../../../shared/types.js';
+import type { BoardView, Phase, TypedView } from '../../../shared/types.js';
 import {
   canGoBack,
   keyName,
@@ -19,43 +19,11 @@ function view(phase: Phase, overrides: Partial<ControlsView> = {}): ControlsView
     showScoreboard: false,
     canJudge: false,
     canUndo: false,
-    choice: null,
     typed: null,
     board: null,
     ...overrides,
   };
 }
-
-const CHOICE: ChoiceView = {
-  choices: ['Paris', 'Rome'],
-  answered: 1,
-  expected: 3,
-  timer: { seconds: 10 },
-};
-
-describe('primaryFor: choice questions (F86)', () => {
-  it('reads "Open answers" on a choice question before the answering starts', () => {
-    expect(primaryFor(view('QUESTION', { choice: CHOICE }))).toEqual({
-      label: 'Open answers',
-      event: 'host:open',
-    });
-    expect(primaryFor(view('QUESTION'))).toEqual({ label: 'Open buzzers', event: 'host:open' });
-  });
-
-  it('reads "Close answers" during ANSWERING and sends host:reveal', () => {
-    expect(primaryFor(view('ANSWERING', { choice: CHOICE }))).toEqual({
-      label: 'Close answers',
-      event: 'host:reveal',
-    });
-  });
-
-  it('moves on from a revealed choice question as from any other', () => {
-    expect(primaryFor(view('REVEAL', { choice: CHOICE }))).toEqual({
-      label: 'Next question',
-      event: 'host:next',
-    });
-  });
-});
 
 describe('primaryFor: typed questions (F87, F88)', () => {
   const TYPED: TypedView = { answered: 0, expected: 2, timer: null, closed: false };

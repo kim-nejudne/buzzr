@@ -7,8 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBuiltInSets, resetBuiltInSets } from '../lib/builtInSets.js';
 import { serveSeededBuiltIns } from '../test/builtIns.js';
 import {
-  CHOICE_COLORS,
-  CHOICE_LETTERS,
   AVATARS,
   DEFAULT_SETTINGS,
   GAME_ENDED_ERROR,
@@ -125,7 +123,7 @@ function lobbyView(players: RankedPlayer[] = [], overrides: Partial<ScreenView> 
     gameNumber: 1,
     teams: null,
     board: null,
-    choice: null,
+    choices: null,
     typed: null,
     showScoreboard: false,
     settings: DEFAULT_SETTINGS,
@@ -1025,24 +1023,6 @@ describe('Screen', () => {
       const socket = hostScreen(view);
       press(key);
       expect(sent(socket)).toEqual([expected]);
-    });
-
-    it('on a choice question the bar reads Open answers, then Close answers, and Space sends each (F86)', () => {
-      const choice = { choices: ['Sydney', 'Canberra'], answered: 0, expected: 1, timer: null };
-      const socket = hostScreen(inPhase('QUESTION', { choice }));
-      expect(within(bar()!).getByRole('button', { name: /Open answers/ })).toBeTruthy();
-      press(' ');
-      expect(sent(socket)).toEqual([['host:open', {}]]);
-      act(() => socket.emitted.at(-1)!.ack({ ok: true }));
-
-      socket.fire(
-        'state',
-        inPhase('ANSWERING', { openingCounter: 1, choice: { ...choice, timer: { seconds: 10 } } }),
-      );
-      expect(within(bar()!).getByRole('button', { name: /Close answers/ })).toBeTruthy();
-      expect(within(bar()!).getByRole('button', { name: /Skip question/ })).toBeTruthy();
-      press(' ');
-      expect(sent(socket).at(-1)).toEqual(['host:reveal', {}]);
     });
 
     it('on a typed question the bar reads Reveal and score in ANSWERING, and Space sends host:reveal (F88)', () => {
@@ -2241,124 +2221,6 @@ describe('Screen result states', () => {
     });
   });
 
-  describe('choice questions (F86)', () => {
-    const CHOICES = ['Sydney', 'Canberra', 'Melbourne', 'Perth'];
-    const tiles = () =>
-      within(screen.getByRole('region', { name: 'Choices' })).getAllByRole('listitem');
-    const choiceTime = () => screen.queryByRole('timer', { name: 'Time to answer' });
-    const answering = (overrides: Partial<ScreenView> = {}) =>
-      questionView({
-        phase: 'ANSWERING',
-        openingCounter: 1,
-        choice: { choices: CHOICES, answered: 1, expected: 3, timer: { seconds: 10 } },
-        ...overrides,
-      });
-
-    it('shows the choices as lettered tiles A–D in their colours under the question', () => {
-      show(answering());
-      expect(tiles().map((li) => li.textContent)).toEqual([
-        'ASydney',
-        'BCanberra',
-        'CMelbourne',
-        'DPerth',
-      ]);
-      // The well on a rule edge, the letter on a square in its colour (F178).
-      const probe = document.createElement('span');
-      CHOICE_COLORS.forEach((color, index) => {
-        probe.style.backgroundColor = color;
-        const tile = tiles()[index]!;
-        expect(tile.className).toContain('border-edge bg-surface');
-        expect(within(tile).getByText(CHOICE_LETTERS[index]!).style.backgroundColor).toBe(
-          probe.style.backgroundColor,
-        );
-      });
-      expect(
-        screen.getByRole('region', { name: 'Choices' }).querySelector('ol')!.className,
-      ).toContain('grid-cols-2');
-      const question = screen.getByRole('heading', { level: 1 });
-      expect(question.compareDocumentPosition(tiles()[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        4,
-      );
-      expect(screen.queryByText('Buzzers OPEN')).toBeNull();
-      expect(screen.queryByText('Buzzers locked')).toBeNull();
-    });
-
-    it('shows two tiles for a two-choice question', () => {
-      show(
-        answering({
-          choice: { choices: ['True', 'False'], answered: 0, expected: 2, timer: { seconds: 10 } },
-        }),
-      );
-      expect(tiles().map((li) => li.textContent)).toEqual(['ATrue', 'BFalse']);
-    });
-
-    it('counts the answer time down and shows "N of M answered" while answers are taken', () => {
-      vi.useFakeTimers();
-      const socket = show(answering());
-      expect(choiceTime()?.textContent).toBe('10');
-      expect(screen.getByRole('status').textContent).toBe('1 of 3 answered');
-      act(() => vi.advanceTimersByTime(4000));
-      expect(choiceTime()?.textContent).toBe('6');
-      socket.fire(
-        'state',
-        answering({
-          choice: { choices: CHOICES, answered: 2, expected: 3, timer: { seconds: 10 } },
-        }),
-      );
-      expect(screen.getByRole('status').textContent).toBe('2 of 3 answered');
-      expect(choiceTime()?.textContent).toBe('6');
-    });
-
-    it('marks no tile and shows no counts before the reveal', () => {
-      show(answering());
-      expect(document.querySelector('[data-correct]')).toBeNull();
-      expect(document.querySelector('[data-count]')).toBeNull();
-      expect(screen.queryByText(/correct/i)).toBeNull();
-    });
-
-    it('shows the tiles with "Answers locked" before the answering opens', () => {
-      show(
-        answering({
-          phase: 'QUESTION',
-          openingCounter: 0,
-          choice: { choices: CHOICES, answered: 0, expected: 3, timer: null },
-        }),
-      );
-      expect(tiles()).toHaveLength(4);
-      expect(screen.getByRole('status').textContent).toBe('Answers locked');
-      expect(choiceTime()).toBeNull();
-    });
-
-    it('at the reveal lights the correct tile, dims the others and shows each count', () => {
-      show(
-        revealView({
-          winnerId: null,
-          scorerId: 'p2',
-          choice: {
-            choices: CHOICES,
-            answered: 3,
-            expected: 3,
-            timer: null,
-            correctChoice: 1,
-            counts: [1, 2, 0, 0],
-          },
-        }),
-      );
-      const [a, b, c] = tiles();
-      expect(b!.dataset.correct).toBe('true');
-      expect(b!.textContent).toBe('BCanberra, correct2 picked');
-      expect(b!.className).toContain('bg-accent-2 text-accent-2-ink');
-      expect(a!.dataset.correct).toBeUndefined();
-      expect(a!.className).toContain('opacity-35');
-      expect(a!.querySelector('[data-count]')?.textContent).toBe('1 picked');
-      expect(c!.querySelector('[data-count]')?.textContent).toBe('0 picked');
-      // The tiles carry the answer: no single scorer's name, as several may be right.
-      expect(scorer()).toBeNull();
-      expect(choiceTime()).toBeNull();
-      expect(screen.queryByText(/answered$/)).toBeNull();
-    });
-  });
-
   describe('typed questions (F88)', () => {
     const typedTime = () => screen.queryByRole('timer', { name: 'Time to answer' });
     const answering = (typed: Partial<TypedView> = {}) =>
@@ -3298,13 +3160,13 @@ describe('Screen in Taglish (F91)', () => {
     expect(within(answer).getByText('Canberra')).toBeTruthy();
   });
 
-  it('a choice and a typed question count answers in Taglish, and nobody right says so', () => {
-    const choice = { choices: ['Sydney', 'Canberra'], answered: 1, expected: 3, timer: null };
-    const socket = show(tl({ choice }));
-    expect(screen.getByText('Hindi pa puwedeng sumagot')).toBeTruthy();
-    socket.fire('state', tl({ phase: 'ANSWERING', choice }));
-    expect(screen.getByText('1 sa 3 ang nakasagot')).toBeTruthy();
+  it('a typed question counts answers in Taglish, and nobody right says so', () => {
     const typed = { answered: 2, expected: 3, timer: null, closed: true };
+    const open = { ...typed, answered: 1, closed: false };
+    const socket = show(tl({ typed: open }));
+    expect(screen.getByText('Hindi pa puwedeng sumagot')).toBeTruthy();
+    socket.fire('state', tl({ phase: 'ANSWERING', typed: open }));
+    expect(screen.getByText('1 sa 3 ang nakasagot')).toBeTruthy();
     socket.fire('state', tl({ phase: 'ANSWERING', questionIndex: 3, typed }));
     expect(screen.getByText('Sarado na ang sagutan')).toBeTruthy();
     expect(screen.getByText('2 ang nakasagot')).toBeTruthy();
@@ -3405,13 +3267,13 @@ describe('legibility on any display (F100)', () => {
       }),
     ],
     [
-      'choice',
+      'typed',
       lobbyView([ana, ben, cy], {
         phase: 'ANSWERING',
         questionIndex: 2,
         openingCounter: 1,
         question,
-        choice: { choices: ['A', 'B', 'C', 'D'], answered: 1, expected: 3, timer: { seconds: 10 } },
+        typed: { answered: 1, expected: 3, timer: { seconds: 10 }, closed: false },
       }),
     ],
     ['board', lobbyView([ana], { phase: 'BOARD', questionIndex: -1, board: sixColumns })],

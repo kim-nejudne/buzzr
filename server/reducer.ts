@@ -29,9 +29,7 @@ import { normaliseAnswer, typedGroups } from './typed.js';
 /** The error for an action the transitions table does not list for the current phase. */
 export const WRONG_PHASE_ERROR = 'Not allowed in this phase';
 
-/** Errors for an answer of the wrong kind, a late typed answer, and a mark off a typed question. */
-export const TYPE_ANSWER_ERROR = 'Type your answer';
-export const PICK_CHOICE_ERROR = 'Pick a choice';
+/** Errors for a late typed answer and a mark off a typed question. */
 export const ANSWERS_CLOSED_ERROR = 'Answers are closed';
 export const NOT_TYPED_ERROR = 'Not a typed question';
 
@@ -92,7 +90,6 @@ export type Action =
   | { type: 'player:practice'; playerId: string }
   | { type: 'player:rename'; playerId: string; name: string }
   | { type: 'player:leave'; playerId: string }
-  | { type: 'player:answer'; playerId: string; choice: number }
   | { type: 'player:answer'; playerId: string; text: string }
   | { type: 'hostDevices'; count: number }
   | TimerAction
@@ -206,17 +203,16 @@ function nextRound(room: Room): Room {
 }
 
 /**
- * Closes a choice or typed question as soon as every connected player has answered, so every path
- * that can complete it (an answer, a disconnect, a kick or leave) does it in one place. With nobody
- * connected, it waits for the timer (DECISIONS F85). A choice question scores and reveals; a typed
- * one only locks its answers, for the host to mark and reveal (F87).
+ * Locks a typed question's answers as soon as every connected player has answered, so every path that
+ * can complete it (an answer, a disconnect, a kick or leave) does it in one place. With nobody
+ * connected, it waits for the timer (DECISIONS F85). The host then marks and reveals (F87).
  */
 function withAnswersIn(room: Room): Room {
-  if (room.phase !== 'ANSWERING' || room.typed?.closed) return room;
-  const answers = room.typed ? room.typed.answers : room.answers;
+  if (room.phase !== 'ANSWERING' || !room.typed || room.typed.closed) return room;
+  const { answers } = room.typed;
   const connected = Object.values(room.players).filter((p) => p.connected);
   if (connected.length === 0 || connected.some((p) => !Object.hasOwn(answers, p.id))) return room;
-  return room.typed ? closedTyped(room) : closedAnswering(room);
+  return closedTyped(room);
 }
 
 /**
@@ -302,7 +298,7 @@ function apply(room: Room, action: Action, now: number): ReduceResult {
     case 'player:leave':
       return playerLeave(room, action);
     case 'player:answer':
-      return 'text' in action ? playerTypedAnswer(room, action) : playerAnswer(room, action);
+      return playerAnswer(room, action);
     case 'windowClosed':
       return windowClosed(room, action, now);
     case 'answerTimeUp':
@@ -413,7 +409,7 @@ function playerBuzz(
 ): ReduceResult {
   const player = room.players[playerId];
   if (!player) return fail('Unknown player');
-  // A choice or typed question has no buzzer, so a press before it opens is no false start (F85).
+  // A typed question has no buzzer, so a press before it opens is no false start (F85).
   const locked = (room.phase === 'QUESTION' && !takesAnswers(room)) || betweenRounds(room);
   if (locked && room.settings.falseStartMs > 0) {
     return falseStart(room, playerId);
@@ -515,34 +511,17 @@ function playerLeave(
 }
 
 /**
- * ANSWERING only: records the player's choice, replacing any earlier one, so an answer can change
- * until the question closes. The same choice again changes nothing (F85).
- */
-function playerAnswer(
-  room: Room,
-  { playerId, choice }: Extract<Action, { type: 'player:answer'; choice: number }>,
-): ReduceResult {
-  if (!room.players[playerId]) return fail('Unknown player');
-  if (room.phase !== 'ANSWERING') return fail(WRONG_PHASE_ERROR);
-  if (room.typed) return fail(TYPE_ANSWER_ERROR);
-  const choices = room.set.questions[room.questionIndex]?.choices ?? [];
-  if (choice >= choices.length) return fail('No such choice');
-  if (room.answers[playerId] === choice) return done(room);
-  return done({ ...room, answers: { ...room.answers, [playerId]: choice } });
-}
-
-/**
  * ANSWERING on a typed question only: records the player's text (trimmed by the schema), replacing
  * any earlier one, until the answers close. The same text again changes nothing (F87).
  */
-function playerTypedAnswer(
+function playerAnswer(
   room: Room,
-  { playerId, text }: Extract<Action, { type: 'player:answer'; text: string }>,
+  { playerId, text }: Extract<Action, { type: 'player:answer' }>,
 ): ReduceResult {
   if (!room.players[playerId]) return fail('Unknown player');
   if (room.phase !== 'ANSWERING') return fail(WRONG_PHASE_ERROR);
   const { typed } = room;
-  if (!typed) return fail(PICK_CHOICE_ERROR);
+  if (!typed) return fail(NOT_TYPED_ERROR);
   if (typed.closed) return fail(ANSWERS_CLOSED_ERROR);
   if (typed.answers[playerId] === text) return done(room);
   return done({ ...room, typed: { ...typed, answers: { ...typed.answers, [playerId]: text } } });
@@ -562,8 +541,9 @@ function closedTyped(room: Room): Room {
 
 /**
  * Scores every typed answer and shows the answer: a player in a correct group gets the question's
- * points, any other answer none, or loses them with the penalty on. As for choice answers: one
- * judgement each, no undo point, no lockout, unanswered players not judged (F87).
+ * points, any other answer none, or loses them with the penalty on. One judgement each through
+ * `applyJudgement`, with no undo point, so undo is not offered, and no lockout, as that belongs to
+ * the buzzer. Unanswered players are not judged (F87).
  */
 function scoredTyped(room: Room): Room {
   const question = room.set.questions[room.questionIndex];
@@ -571,7 +551,7 @@ function scoredTyped(room: Room): Room {
   const penalty = room.settings.wrongPenalty && points ? -points : 0;
   const groups = typedGroups(room);
   const correct = new Set(groups.filter((g) => g.correct).flatMap((g) => g.playerIds));
-  // In answer order, as for choice answers; `typedGroups` already left out anyone who has gone.
+  // In answer order; `typedGroups` already left out anyone who has gone.
   const scored = Object.keys(room.typed?.answers ?? {})
     .filter((playerId) => room.players[playerId])
     .reduce(
@@ -608,27 +588,7 @@ function hostMarkTyped(
 }
 
 /**
- * Scores every choice answer and shows the answer. A correct choice gets the question's points; a
- * wrong one gets none, or loses them with the penalty on. Each is a judgement through
- * `applyJudgement`, with no undo point, so undo is not offered, and locks nobody out (F85).
- * Unanswered players are not judged.
- */
-function closedAnswering(room: Room): Room {
-  const question = room.set.questions[room.questionIndex];
-  const points = question?.points ?? 0;
-  const penalty = room.settings.wrongPenalty && points ? -points : 0;
-  const scored = Object.entries(room.answers).reduce((r, [playerId, choice]) => {
-    if (!r.players[playerId]) return r;
-    return choice === question?.correctChoice
-      ? applyJudgement(r, playerId, 'correct', points)
-      : applyJudgement(r, playerId, 'wrong', penalty);
-  }, room);
-  // A wrong choice is no buzzer lockout: the phones must not show one (F85).
-  return revealed({ ...scored, lockedOut: room.lockedOut });
-}
-
-/**
- * The answer time ran out: score and reveal. Stale unless the room is still answering that same
+ * The answer time ran out: lock the answers. Stale unless the room is still answering that same
  * opening, waiting on that same timer (F85).
  */
 function answeringClosed(
@@ -641,7 +601,7 @@ function answeringClosed(
     room.questionIndex === questionIndex &&
     room.openingCounter === openingCounter;
   if (!fresh) return done(room);
-  return done(room.typed ? closedTyped(room) : closedAnswering(room));
+  return done(closedTyped(room));
 }
 
 /** Names are unique in a room, ignoring case. */
@@ -943,7 +903,6 @@ function withoutPlayer(room: Room, playerId: string): Room {
     buzzes: room.buzzes.filter(keep),
     lockedOut: room.lockedOut.filter((id) => id !== playerId),
     falseStarts: room.falseStarts.filter((id) => id !== playerId),
-    answers: Object.fromEntries(Object.entries(room.answers).filter(([id]) => id !== playerId)),
     typed: room.typed && {
       ...room.typed,
       answers: Object.fromEntries(
@@ -998,6 +957,7 @@ function hostSettings(
     choiceSeconds,
     copy,
     freePlayPoints,
+    multipleChoice,
   } = room.settings;
   const merged: Room = {
     ...room,
@@ -1013,6 +973,7 @@ function hostSettings(
       choiceSeconds: settings.choiceSeconds ?? choiceSeconds,
       copy: settings.copy ?? copy,
       freePlayPoints: settings.freePlayPoints ?? freePlayPoints,
+      multipleChoice: settings.multipleChoice ?? multipleChoice,
     },
   };
   return done(teamsChange ? regrouped(merged) : merged);
@@ -1107,7 +1068,7 @@ function hostStart(room: Room, now: number): ReduceResult {
   // Auto-open waits out the Screen's title card, so nobody can buzz on a question still hidden
   // behind it (DECISIONS F66). The host may open sooner.
   const at = now + TITLE_CARD_MS;
-  const shown: Room = { ...room, ...clearedQuestion, phase: 'QUESTION', questionIndex: 0 };
+  const shown = shownQuestion(room, 0);
   const { questionIndex, openingCounter } = shown;
   return done({ ...shown, autoOpenAt: at }, [
     { type: 'schedule', at, action: { type: 'autoOpen', questionIndex, openingCounter, at } },
@@ -1123,10 +1084,8 @@ function hostOpen(room: Room): ReduceResult {
 
 function hostReveal(room: Room): ReduceResult {
   if (!QUESTION_PHASES.includes(room.phase)) return fail(WRONG_PHASE_ERROR);
-  // Closing a choice question early scores the answers in so far (F85); a typed question scores
-  // as the host marked it, whether or not its answers had closed (F87).
-  if (room.phase !== 'ANSWERING') return done(revealed(room));
-  return done(room.typed ? scoredTyped(room) : closedAnswering(room));
+  // A typed question scores as the host marked it, whether or not its answers had closed (F87).
+  return done(room.phase === 'ANSWERING' ? scoredTyped(room) : revealed(room));
 }
 
 /** → REVEAL with no points; an unjudged buzz is discarded. Lockouts stay until the question changes. */
@@ -1214,39 +1173,45 @@ const clearedQuestion = {
   undo: [],
   answerTimer: null,
   autoOpenAt: null,
-  answers: {},
   answeringTimer: null,
   typed: null,
+  showChoices: false,
 } satisfies Partial<Room>;
 
 /**
- * Shows question `index` with a clean slate. With `autoOpenBuzzers` on, the buzzers open at once,
- * however the question was reached (start, next or prev).
+ * Question `index` with a clean slate and locked buzzers. Whether its choices show is settled here,
+ * so the Multiple choice switch waits for the next question (F199).
  */
-function enterQuestion(room: Room, index: number): Room {
-  const shown: Room = { ...room, ...clearedQuestion, phase: 'QUESTION', questionIndex: index };
-  return room.settings.autoOpenBuzzers ? opened(shown) : shown;
-}
-
-/** The current question is a choice or typed question: every player answers, nobody buzzes. */
-function takesAnswers(room: Room): boolean {
-  const mode = room.set.questions[room.questionIndex]?.mode;
-  return mode === 'choice' || mode === 'typed';
+function shownQuestion(room: Room, index: number): Room {
+  const showChoices = room.settings.multipleChoice;
+  return { ...room, ...clearedQuestion, showChoices, phase: 'QUESTION', questionIndex: index };
 }
 
 /**
- * QUESTION → a new opening: ANSWERING on a choice or typed question, OPEN on any other.
+ * Shows question `index`. With `autoOpenBuzzers` on, the buzzers open at once,
+ * however the question was reached (start, next or prev).
+ */
+function enterQuestion(room: Room, index: number): Room {
+  const shown = shownQuestion(room, index);
+  return room.settings.autoOpenBuzzers ? opened(shown) : shown;
+}
+
+/** The current question is typed: every player answers, nobody buzzes. */
+function takesAnswers(room: Room): boolean {
+  return room.set.questions[room.questionIndex]?.mode === 'typed';
+}
+
+/**
+ * QUESTION → a new opening: ANSWERING on a typed question, OPEN on any other.
  * `host:open` and auto-open both come here; the timers are started by `withBuzzTimer` and
  * `withAnsweringTimer`.
  */
 function opened(room: Room): Room {
   if (!takesAnswers(room)) return openBuzzers(room);
-  const typed = room.set.questions[room.questionIndex]?.mode === 'typed';
   return {
     ...room,
     phase: 'ANSWERING',
-    answers: {},
-    typed: typed ? { answers: {}, marks: {}, closed: false } : null,
+    typed: { answers: {}, marks: {}, closed: false },
     autoOpenAt: null,
     openingCounter: room.openingCounter + 1,
   };

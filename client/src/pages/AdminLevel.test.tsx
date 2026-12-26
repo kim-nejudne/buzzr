@@ -289,26 +289,6 @@ describe('Level review list', () => {
     expect(await screen.findByRole('button', { name: 'Mark River trivia reviewed' })).toBeTruthy();
   });
 
-  it('a choice question keeps its answer, which only the full editor changes', async () => {
-    const choice: Question = {
-      id: 'q2',
-      text: 'Pick the longest',
-      answer: 'Nile',
-      points: 100,
-      mode: 'choice',
-      choices: ['Nile', 'Thames'],
-      correctChoice: 0,
-    };
-    renderAt({
-      [DRAFT]: [draft({ ...SET, questions: [QUESTIONS[0]!, choice] })],
-      [CATEGORIES]: [UNREVIEWED],
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit question 2' }));
-    const answer = within(card(2)).getByLabelText('Answer') as HTMLInputElement;
-    expect(answer.disabled).toBe(true);
-    expect(answer.value).toBe('Nile');
-  });
-
   it("a typed question's notes are its other accepted answers", async () => {
     const typed: Question = { ...QUESTIONS[1]!, mode: 'typed', hostNotes: 'The Tigris' };
     renderAt({

@@ -7,12 +7,11 @@ import type { AnswerCountdown } from './useAnswerCountdown.js';
  * How the buzzer looks: grey, a muted test buzzer in the lobby, amber after a false start, bright and pulsing, pressed in,
  * the winner's red panel, dim, muted with a red X, the answer in a card, or the final result in
  * place of the button. The label is the status line above the button; the button itself always
- * reads BUZZ. `choice` is a choice question taking answers: the choice buttons replace the buzzer.
+ * reads BUZZ.
  * `typed` is a typed question taking answers, or locked and waiting for the host: a text box does.
  */
 export type BuzzerKind =
   | 'idle'
-  | 'choice'
   | 'typed'
   | 'practice'
   | 'early'
@@ -44,7 +43,6 @@ export interface BuzzerState {
  * press for the current opening, shown before the server's next snapshot arrives. `countdown` is
  * the answer countdown from `useAnswerCountdown`; only the winner's phone shows it. `held` is
  * `useFalseStartWait`: this player pressed early and the wait after the opening has not ended.
- * `picked` is this player's choice on a choice question: the local tap before the server's `mine`.
  * `pointerFine` is `usePointerFine`: the lobby label says Click on a mouse rather than Tap.
  */
 export function buzzerState(
@@ -52,7 +50,6 @@ export function buzzerState(
   pressed: boolean,
   countdown: AnswerCountdown | null = null,
   held = false,
-  picked: number | null = view.choice?.mine ?? null,
   pointerFine = false,
 ): BuzzerState {
   // The room's language (F91): every label below comes from the copy table.
@@ -72,8 +69,8 @@ export function buzzerState(
       // The host is picking the next tile; the phone waits as before a question (DECISIONS F89).
       return idle(t('getReady'));
     case 'QUESTION':
-      // A choice or typed question has no buzzer, so no false start either (DECISIONS, F85).
-      if (view.choice || view.typed) return idle(t('getReady'));
+      // A typed question has no buzzer, so no false start either (DECISIONS, F85).
+      if (view.typed) return idle(t('getReady'));
       // With false starts on, the grey button still takes a press: the server records it (F71).
       if (view.falseStartMs === 0) return idle(t('getReady'));
       if (pressed || view.falseStart) return tooEarly();
@@ -103,19 +100,14 @@ export function buzzerState(
       return { kind: 'lost', label: lostLabel(t, view.winnerName), live: false };
     case 'ANSWERING':
       // A typed answer can change until the answers lock; then the room waits for the host (F87).
-      if (view.typed) {
-        const { mine, closed } = view.typed;
-        return {
-          kind: 'typed',
-          label:
-            mine !== null ? t('answerSent') : closed ? t('answersClosed') : t('typeYourAnswer'),
-          live: false,
-        };
-      }
-      // The pick can still change until the answering closes (DECISIONS, F85).
       return {
-        kind: 'choice',
-        label: picked === null ? t('pickYourAnswer') : t('answerSent'),
+        kind: 'typed',
+        label:
+          (view.typed?.mine ?? null) !== null
+            ? t('answerSent')
+            : view.typed?.closed
+              ? t('answersClosed')
+              : t('typeYourAnswer'),
         live: false,
       };
     case 'REVEAL':
@@ -146,22 +138,18 @@ export function buzzerState(
   }
 }
 
-/** This player's choice or typed answer was right, by the REVEAL view's correct choice or groups. */
-export function gotItRight({ choice, typed, me }: PlayerView): boolean {
-  if (choice) return choice.mine !== null && choice.mine === choice.correctChoice;
+/** This player's typed answer was right, by the REVEAL view's groups. */
+export function gotItRight({ typed, me }: PlayerView): boolean {
   return !!typed?.groups?.some((group) => group.correct && group.playerIds.includes(me.id));
 }
 
 /**
  * The word that goes with this player's reveal when it is not "Correct!" already (design.md Rules;
- * F159): points won on a buzz, or judged wrong (locked out, or a penalty), or a wrong pick or text.
+ * F159): points won on a buzz, or judged wrong (locked out, or a penalty), or a wrong text.
  * None for a player who took no part.
  */
 function revealVerdict(view: PlayerView): Pick<BuzzerState, 'verdict'> {
-  if (view.choice || view.typed) {
-    const mine = view.choice?.mine ?? view.typed?.mine ?? null;
-    return mine === null ? {} : { verdict: 'wrong' };
-  }
+  if (view.typed) return view.typed.mine === null ? {} : { verdict: 'wrong' };
   if (view.pointsThisQuestion > 0) return { verdict: 'correct' };
   if (view.lockedOut || view.pointsThisQuestion < 0) return { verdict: 'wrong' };
   return {};

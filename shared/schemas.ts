@@ -1,6 +1,7 @@
 // zod schemas for every HTTP body and client→server socket payload. Limits come from constants.ts.
 
 import { z } from 'zod';
+import { withoutChoiceMode } from './choiceMode.js';
 import {
   ADMIN_PASSWORD_MAX,
   ANSWER_MAX,
@@ -15,8 +16,6 @@ import {
   CHOICE_SECONDS_MIN,
   COPY_LANGUAGES,
   CHOICE_TEXT_MAX,
-  CHOICES_MAX,
-  CHOICES_MIN,
   FALSE_START_MS_CHOICES,
   FREE_PLAY_POINTS_CHOICES,
   GENERATE_COUNT_MAX,
@@ -45,6 +44,7 @@ import {
   SET_CATEGORY_MAX,
   SET_TITLE_MAX,
   TEAM_COUNT_CHOICES,
+  WRONG_CHOICES_MAX,
   TEAMS,
   TYPED_ANSWER_MAX,
 } from './constants.js';
@@ -100,77 +100,53 @@ const emptySchema = z.object({});
 
 // ---------- Question sets ----------
 
+/** Two choices that read the same, whatever their case, accents and spacing. */
+const choiceKey = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
 /**
- * A choice question needs 2–4 choices and the index of the correct one; its `answer` is set to that
- * choice's text, so a file may leave it blank. Other questions need an answer, and any choices left
- * over from the editor (a question switched back from Choice) are dropped.
+ * A question to play. A Choice question from before F199 reads as a buzz question with its choices
+ * kept. A wrong choice that repeats the answer or another one is dropped, so the Screen never shows
+ * the same choice twice; a typed question has none.
  */
 export const questionSchema = z
-  .object({
-    id: idSchema,
-    text: z.string().trim().max(QUESTION_TEXT_MAX),
-    imageId: idSchema.optional(),
-    answer: z.string().trim().max(ANSWER_MAX),
-    hostNotes: z.string().trim().max(HOST_NOTES_MAX).optional(),
-    points: pointsSchema,
-    mode: z.enum(QUESTION_MODES).optional(),
-    choices: z
-      .array(z.string().trim().min(1).max(CHOICE_TEXT_MAX))
-      .min(CHOICES_MIN)
-      .max(CHOICES_MAX)
-      .optional(),
-    correctChoice: z
-      .int()
-      .min(0)
-      .max(CHOICES_MAX - 1)
-      .optional(),
-  })
-  .superRefine((q, ctx) => {
-    if (q.text.length === 0 && q.imageId === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'A question needs text or an image',
-        path: ['text'],
-      });
-    }
-    if (q.mode !== 'choice') {
-      if (q.answer.length === 0) {
-        ctx.addIssue({ code: 'custom', message: 'The answer is required', path: ['answer'] });
-      }
-      return;
-    }
-    if (q.choices === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `A choice question needs ${CHOICES_MIN} to ${CHOICES_MAX} choices`,
-        path: ['choices'],
-      });
-    }
-    if (q.correctChoice === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'A choice question needs a correct choice',
-        path: ['correctChoice'],
-      });
-    } else if (
-      q.choices !== undefined &&
-      // An index past the last possible choice already failed `max`; zod 4 still runs this check.
-      q.correctChoice < CHOICES_MAX &&
-      q.correctChoice >= q.choices.length
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `The correct choice must be one of the ${q.choices.length} choices`,
-        path: ['correctChoice'],
-      });
-    }
-  })
-  .transform((q): Question => {
-    if (q.mode === 'choice') return { ...q, answer: q.choices![q.correctChoice!]! };
-    const rest = { ...q };
-    delete rest.choices;
-    delete rest.correctChoice;
-    return rest;
+  .preprocess(
+    withoutChoiceMode,
+    z
+      .object({
+        id: idSchema,
+        text: z.string().trim().max(QUESTION_TEXT_MAX),
+        imageId: idSchema.optional(),
+        answer: z.string().trim().max(ANSWER_MAX),
+        hostNotes: z.string().trim().max(HOST_NOTES_MAX).optional(),
+        points: pointsSchema,
+        mode: z.enum(QUESTION_MODES).optional(),
+        wrongChoices: z
+          .array(z.string().trim().min(1).max(CHOICE_TEXT_MAX))
+          .max(WRONG_CHOICES_MAX)
+          .optional(),
+      })
+      .superRefine((q, ctx) => {
+        if (q.text.length === 0 && q.imageId === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'A question needs text or an image',
+            path: ['text'],
+          });
+        }
+        if (q.answer.length === 0) {
+          ctx.addIssue({ code: 'custom', message: 'The answer is required', path: ['answer'] });
+        }
+      }),
+  )
+  .transform(({ wrongChoices, ...q }): Question => {
+    if (wrongChoices === undefined || q.mode === 'typed') return q;
+    const seen = new Set([choiceKey(q.answer)]);
+    const kept = wrongChoices.filter((text) => {
+      const key = choiceKey(text);
+      return !seen.has(key) && seen.add(key);
+    });
+    return kept.length === 0 ? q : { ...q, wrongChoices: kept };
   });
 
 /** A category board's shape; which ids it may hold is checked against the set's questions (F89). */
@@ -238,21 +214,23 @@ export const questionSetSchema = z
  * but each is bounded as in the editor. No pictures: this is a server built-in's draft (F107).
  * Not trimmed, so the editor gets back exactly what was typed.
  */
-const draftQuestionSchema = z.object({
-  id: idSchema,
-  text: z.string().max(QUESTION_TEXT_MAX),
-  imageId: z.never({ error: 'Built-in sets cannot have pictures' }).optional(),
-  answer: z.string().max(ANSWER_MAX),
-  hostNotes: z.string().max(HOST_NOTES_MAX).optional(),
-  points: pointsSchema,
-  mode: z.enum(QUESTION_MODES).optional(),
-  choices: z.array(z.string().max(CHOICE_TEXT_MAX)).max(CHOICES_MAX).optional(),
-  correctChoice: z
-    .int()
-    .min(0)
-    .max(CHOICES_MAX - 1)
-    .optional(),
-});
+const draftQuestionSchema = z.preprocess(
+  withoutChoiceMode,
+  z.object({
+    id: idSchema,
+    text: z.string().max(QUESTION_TEXT_MAX),
+    imageId: z.never({ error: 'Built-in sets cannot have pictures' }).optional(),
+    answer: z.string().max(ANSWER_MAX),
+    hostNotes: z.string().max(HOST_NOTES_MAX).optional(),
+    points: pointsSchema,
+    mode: z.enum(QUESTION_MODES).optional(),
+    // One over the limit: an old Choice draft with no choice marked correct keeps all four.
+    wrongChoices: z
+      .array(z.string().max(CHOICE_TEXT_MAX))
+      .max(WRONG_CHOICES_MAX + 1)
+      .optional(),
+  }),
+);
 
 /**
  * The admin's draft of a built-in set (F107): the set's shape with incomplete fields allowed and
@@ -283,6 +261,7 @@ export const roomSettingsSchema = z.object({
   choiceSeconds: z.int().min(CHOICE_SECONDS_MIN).max(CHOICE_SECONDS_MAX),
   copy: z.enum(COPY_LANGUAGES),
   freePlayPoints: z.literal(FREE_PLAY_POINTS_CHOICES),
+  multipleChoice: z.boolean(),
 });
 
 /**
@@ -431,16 +410,7 @@ export const clientPayloadSchemas = {
   'player:practice': emptySchema,
   'player:rename': z.object({ name: playerNameSchema }),
   'player:leave': emptySchema,
-  // A choice for a choice question, text for a typed one; the reducer checks which applies.
-  'player:answer': z.union([
-    z.object({
-      choice: z
-        .int()
-        .min(0)
-        .max(CHOICES_MAX - 1),
-    }),
-    z.object({ text: z.string().trim().min(1).max(TYPED_ANSWER_MAX) }),
-  ]),
+  'player:answer': z.object({ text: z.string().trim().min(1).max(TYPED_ANSWER_MAX) }),
   'host:start': emptySchema,
   'host:open': emptySchema,
   'host:judge': z.object({ result: z.enum(['correct', 'half', 'wrong']) }),

@@ -241,6 +241,27 @@ describe('question set database', () => {
     expect(await getSet(created.id)).toEqual(created);
   });
 
+  it('reads an old Choice question as a buzz question with its choices kept (F199)', async () => {
+    const old = {
+      id: 'c1',
+      text: 'Capital of France?',
+      answer: 'Paris',
+      points: 100,
+      mode: 'choice',
+      choices: ['Lyon', 'Paris', ''],
+      correctChoice: 1,
+    };
+    const plain = { id: 'c2', text: 'Q', answer: 'A', points: 100 };
+    await db.sets.add({ ...set('old', 10), questions: [old as never, plain] });
+    const expected = [
+      { id: 'c1', text: old.text, answer: 'Paris', points: 100, wrongChoices: ['Lyon'] },
+      plain,
+    ];
+    expect((await getSet('old'))!.questions).toEqual(expected);
+    expect((await listSets()).find((s) => s.id === 'old')!.questions).toEqual(expected);
+    expect((await duplicateSet('old', 99)).questions).toEqual(expected);
+  });
+
   it('Duplicate saves a copy with a new id, a "(copy)" title and the same questions', async () => {
     const copy = await duplicateSet(OWN, 99);
     expect(copy.id).not.toBe(OWN);

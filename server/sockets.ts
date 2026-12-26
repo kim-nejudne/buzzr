@@ -314,17 +314,11 @@ export function attachSockets(
     });
 
     // Shares the buzz budget too: a phone changing its answer is a press like any other (F85).
-    // A choice or a typed text; the reducer refuses the wrong kind for the question (F87).
-    handle(socket, 'player:answer', (answer) => {
+    handle(socket, 'player:answer', ({ text }) => {
       const { code, role, playerId } = socket.data;
       if (role !== 'player' || !code || !playerId) return fail('Join the game first');
       if (!buzzLimiter.hit(socket.id)) return fail(BUZZ_RATE_LIMITED_ERROR);
-      return dispatch(
-        code,
-        'text' in answer
-          ? { type: 'player:answer', playerId, text: answer.text }
-          : { type: 'player:answer', playerId, choice: answer.choice },
-      );
+      return dispatch(code, { type: 'player:answer', playerId, text });
     });
 
     handle(socket, 'player:rename', ({ name }) => {

@@ -5,9 +5,7 @@ import {
   ANSWERS_CLOSED_ERROR,
   canUndo,
   NOT_TYPED_ERROR,
-  PICK_CHOICE_ERROR,
   reduce,
-  TYPE_ANSWER_ERROR,
   WRONG_PHASE_ERROR,
   type Action,
   type ReduceResult,
@@ -46,8 +44,7 @@ function timeUp(room: Room): Extract<Action, { type: 'answeringClosed' }> {
 }
 
 /**
- * Question 2 of 3 is typed (Beyoncé, alternative "Queen B", 200 points); question 3 is a choice
- * question; question 1 is a buzz question.
+ * Question 2 of 3 is typed (Beyoncé, alternative "Queen B", 200 points); 1 and 3 are buzz questions.
  */
 function typedSet() {
   const set = makeSet(3);
@@ -56,12 +53,6 @@ function typedSet() {
     answer: 'Beyoncé',
     hostNotes: 'Queen B\n\n  beyonce knowles  ',
     points: 200,
-  });
-  set.questions[2] = makeQuestion(3, {
-    mode: 'choice',
-    choices: ['Paris', 'Lyon'],
-    correctChoice: 0,
-    answer: 'Paris',
   });
   return set;
 }
@@ -155,12 +146,6 @@ describe('host:open on a typed question', () => {
     expect(room.typed?.closed).toBe(false);
   });
 
-  it('a choice question gets no typed answers', () => {
-    const choice = step(makeRoom({ ...question(), questionIndex: 2 }), { type: 'host:open' });
-    expect(choice.phase).toBe('ANSWERING');
-    expect(choice.typed).toBeNull();
-  });
-
   it('a press before a typed question opens is no false start', () => {
     const room = step(question({ falseStartMs: 500 }), {
       type: 'player:buzz',
@@ -188,18 +173,6 @@ describe('player:answer {text}', () => {
   it('is refused outside ANSWERING', () => {
     const result = reduce(question(), typedAnswer('p1', 'Beyonce'), NOW);
     expect(result).toEqual({ ok: false, error: WRONG_PHASE_ERROR });
-  });
-
-  it('a choice on a typed question, or text on a choice question, is refused', () => {
-    expect(reduce(answering(), { type: 'player:answer', playerId: 'p1', choice: 0 }, NOW)).toEqual({
-      ok: false,
-      error: TYPE_ANSWER_ERROR,
-    });
-    const choice = step(makeRoom({ ...question(), questionIndex: 2 }), { type: 'host:open' });
-    expect(reduce(choice, typedAnswer('p1', 'Paris'), NOW)).toEqual({
-      ok: false,
-      error: PICK_CHOICE_ERROR,
-    });
   });
 
   it('refuses an unknown player', () => {
@@ -304,8 +277,9 @@ describe('host:markTyped', () => {
       ok: false,
       error: WRONG_PHASE_ERROR,
     });
-    const choice = step(makeRoom({ ...question(), questionIndex: 2 }), { type: 'host:open' });
-    expect(reduce(choice, mark('paris'), NOW)).toEqual({ ok: false, error: NOT_TYPED_ERROR });
+    // No game gets here: ANSWERING is for typed questions only.
+    const untyped = { ...answering(), typed: null };
+    expect(reduce(untyped, mark('paris'), NOW)).toEqual({ ok: false, error: NOT_TYPED_ERROR });
   });
 });
 
@@ -403,5 +377,74 @@ describe('host:reveal on a typed question', () => {
   it('host:judge is refused while answering', () => {
     const result = reduce(answering(), { type: 'host:judge', result: 'correct' }, NOW);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('the answer time and what else happens while answering', () => {
+  it('reads choiceSeconds when it opens; a change waits for the next typed question', () => {
+    const room = answering({ choiceSeconds: 25 });
+    expect(room.answeringTimer).toEqual({ seconds: 25, endsAt: NOW + 25_000 });
+    const changed = step(room, { type: 'host:settings', settings: { choiceSeconds: 30 } });
+    expect(changed.answeringTimer).toEqual(room.answeringTimer);
+  });
+
+  it("question 1's auto-open after the title card starts the answering", () => {
+    const set = typedSet();
+    set.questions = [set.questions[1]!, set.questions[0]!];
+    const lobby = withPlayers(
+      makeRoom({ set, settings: { ...DEFAULT_SETTINGS, autoOpenBuzzers: true } }),
+      [makePlayer('p1')],
+    );
+    const shown = ok(reduce(lobby, { type: 'host:start' }, NOW));
+    const auto = shown.effects.find((e) => e.type === 'schedule');
+    if (auto?.type !== 'schedule') throw new Error('No auto-open scheduled');
+    const room = step(shown.room, auto.action, auto.at);
+    expect(room.phase).toBe('ANSWERING');
+    expect(room.answeringTimer?.endsAt).toBe(auto.at + 10_000);
+  });
+
+  it('ignores a buzz', () => {
+    const room = answering();
+    expect(step(room, { type: 'player:buzz', playerId: 'p1', receivedAt: 500 })).toBe(room);
+  });
+
+  it('a kicked player’s answer goes; kicking the last one yet to answer locks the rest', () => {
+    const one = step(step(answering(), typedAnswer('p3', 'x')), {
+      type: 'host:kick',
+      playerId: 'p3',
+    });
+    expect(one.typed).toMatchObject({ answers: {}, closed: false });
+    const two = step(step(answering(), typedAnswer('p1', 'x')), typedAnswer('p2', 'y'));
+    expect(step(two, { type: 'host:kick', playerId: 'p3' }).typed?.closed).toBe(true);
+  });
+
+  it('waits for a player who joins', () => {
+    let room = step(answering(), { type: 'player:join', playerId: 'p4', name: 'Dana' });
+    for (const id of ['p1', 'p2', 'p3']) room = step(room, typedAnswer(id, 'x'));
+    expect(room.typed?.closed).toBe(false);
+    expect(step(room, typedAnswer('p4', 'x')).typed?.closed).toBe(true);
+  });
+
+  it('ignores the timer of an earlier opening of the same question', () => {
+    const first = answering();
+    const again = [{ type: 'host:reveal' }, { type: 'host:next' }, { type: 'host:prev' }].reduce(
+      (room, action) => step(room, action as Action),
+      first,
+    );
+    const reopened = step(again, { type: 'host:open' }, NOW + 5_000);
+    expect(reopened.phase).toBe('ANSWERING');
+    expect(step(reopened, timeUp(first))).toBe(reopened);
+  });
+
+  it('host:open is refused, and host:end does not score', () => {
+    const room = step(answering(), typedAnswer('p1', 'Beyonce'));
+    expect(reduce(room, { type: 'host:open' }, NOW).ok).toBe(false);
+    const ended = step(room, { type: 'host:end' });
+    expect(ended).toMatchObject({ phase: 'FINAL', answeringTimer: null, judgements: [] });
+  });
+
+  it('host:reveal before opening reveals with no points', () => {
+    const room = step(question(), { type: 'host:reveal' });
+    expect(room).toMatchObject({ phase: 'REVEAL', judgements: [] });
   });
 });

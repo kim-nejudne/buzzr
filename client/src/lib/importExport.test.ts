@@ -162,52 +162,33 @@ describe('Import JSON', () => {
     expect(parsed.set).not.toHaveProperty('difficulty');
   });
 
-  it('round-trips choice questions: export writes mode, choices and the correct one, import keeps them', async () => {
-    const choice = {
+  it('round-trips wrong choices', async () => {
+    const jupiter = {
       id: 'q5',
       text: 'Largest planet?',
       answer: 'Jupiter',
       points: 100,
-      mode: 'choice' as const,
-      choices: ['Mars', 'Jupiter', 'Venus'],
-      correctChoice: 1,
+      wrongChoices: ['Mars', 'Venus'],
     };
-    const mixed: QuestionSet = { ...SET, questions: [...SET.questions, choice] };
+    const mixed: QuestionSet = { ...SET, questions: [...SET.questions, jupiter] };
     const file = JSON.parse(await exportSetFile(mixed, loadImage)) as QuestionSet;
-    expect(file.questions[4]).toEqual(choice);
+    expect(file.questions[4]).toEqual(jupiter);
 
     const parsed = parseSetFile(JSON.stringify(file));
     if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
     const stored = await importSet(parsed.set, parsed.images);
-    expect((await getSet(stored.id))!.questions[4]).toEqual(choice);
+    expect((await getSet(stored.id))!.questions[4]).toEqual(jupiter);
   });
 
-  it('imports a choice question whose answer is blank, setting it to the correct choice', async () => {
+  it('imports an old Choice question as a buzz question with its choices kept (F199)', async () => {
     const file = await exported();
-    file.questions[0] = {
-      ...file.questions[0],
-      answer: '',
-      mode: 'choice',
-      choices: ['Lyon', 'Paris'],
-      correctChoice: 1,
-    };
+    const old = { mode: 'choice', choices: ['Lyon', 'Paris'], correctChoice: 1 };
+    file.questions[0] = { ...file.questions[0], answer: '', ...old };
     const parsed = parseSetFile(JSON.stringify(file));
-    expect(parsed.ok && parsed.set.questions[0]!.answer).toBe('Paris');
-  });
-
-  it('refuses a choice question without a correct choice, or with one out of range', async () => {
-    const file = await exported();
-    file.questions[0] = { ...file.questions[0], mode: 'choice', choices: ['Lyon', 'Paris'] };
-    file.questions[2] = {
-      ...file.questions[2],
-      mode: 'choice',
-      choices: ['Dog', 'Cat'],
-      correctChoice: 2,
-    };
-    expect(errorsOf(JSON.stringify(file))).toEqual([
-      'Question 1 › correctChoice: A choice question needs a correct choice',
-      'Question 3 › correctChoice: The correct choice must be one of the 2 choices',
-    ]);
+    if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
+    expect(parsed.set.questions[0]).toMatchObject({ answer: 'Paris', wrongChoices: ['Lyon'] });
+    expect(parsed.set.questions[0]).not.toHaveProperty('mode');
+    expect(parsed.set.questions[0]).not.toHaveProperty('choices');
   });
 
   it('refuses a bad category or difficulty with its path', async () => {
