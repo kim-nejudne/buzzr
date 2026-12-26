@@ -10,6 +10,28 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F189 — Player phone in Free play, with the winner's buzz sound (2026-12-26)
+**What changed:**
+- The phone counts rounds ("Round 3"). Between them it reads "Get ready…" with this player's result from the last round: "Correct! +1", "Wrong", or nothing for a player who took no part. No Free play text says "answer" or "question", in English or Taglish.
+- `useWinnerSound`: the phone that wins the buzz plays the buzz sound, once per win. A refresh or reconnect never replays it.
+- The room counts its Screens (`screens`, as `hostDevices` counts remotes), and the player view carries `screenConnected`. Phones are silent while it is true.
+- The phone's menu has a sound button in Free play (Sound on, Quiet, Muted), kept per device.
+- `startSounds` takes the sounds to load. A phone in Free play loads Howler and `buzz.wav` only; in a question-set game it loads neither.
+
+**Decisions:** the F189 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F189/run.mjs`, counting the sounds that really start: one when this phone wins, with the winning press as its first touch of the buzzer; none when another player wins, after a refresh, or with a Screen connected; one again once the Screen has gone. A question-set game loaded no audio. Looked at 375×667, 667×375, 768×1024 and 1280×800. No overflow, no console errors.
+
+**Notes for next session:**
+- Howler has to load before the buzz, because its own listeners unlock the audio on the next touch. Do not move the load to the moment of the win.
+- `.playtest/vite.config.ts` runs the app on ports 3177 and 5183, so a playtest does not meet a dev server that is already open on 5173.
+
+**Kim checks (still open, the roadmap asks for it):** on a real iPhone and a real Android phone, join a Free play room with no Screen open and win the first buzz. Is it heard? Try the iPhone with its silent switch on too, and note what happens. Review the new Taglish: "makaka-buzz ka na sa next round", "Ikaw ang una!", "May tunog", "Mahina", "Naka-mute".
+
+**How to try it:** `npm run dev`, Free play on the landing page, join from a phone, no Screen open.
+
 ## F203 — Multiple choice: Add choices in admin (2026-12-26)
 **What changed:**
 - A category's page says how many questions have no wrong choices and offers **Add choices**. It starts a job of kind `choices` (`POST /api/admin/categories/:name/choices`): Sonnet writes three for each, Haiku checks them, and the missing ones are written again for up to two more rounds.

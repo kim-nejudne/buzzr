@@ -92,6 +92,7 @@ function playerView(room: Room, playerId: string): PlayerView {
     category: room.set.category ?? null,
     difficulty: room.set.difficulty ?? null,
     freePlay: room.freePlay,
+    screenConnected: room.screens > 0,
     phase: room.phase,
     questionIndex: room.questionIndex,
     questionCount: room.set.questions.length,

@@ -11,6 +11,7 @@ function view(overrides: Partial<PlayerView> = {}): PlayerView {
     category: null,
     difficulty: null,
     freePlay: false,
+    screenConnected: false,
     phase: 'LOBBY',
     questionIndex: -1,
     questionCount: 10,
@@ -55,6 +56,79 @@ function typed(overrides: Partial<PlayerTypedView> = {}): PlayerTypedView {
 function canBuzzFor({ phase, lockedOut, hasBuzzed }: Omit<PlayerView, 'canBuzz'>): boolean {
   return (phase === 'OPEN' || phase === 'COLLECTING') && !lockedOut && !hasBuzzed;
 }
+
+describe('buzzerState in Free play (F189)', () => {
+  const round = (overrides: Partial<PlayerView> = {}) =>
+    view({ freePlay: true, questionIndex: 2, questionCount: 0, ...overrides });
+
+  it('reads "Get ready…" before round 1 opens and between rounds', () => {
+    const waiting = { kind: 'idle', label: 'Get ready…', live: false };
+    expect(buzzerState(round({ phase: 'QUESTION', questionIndex: 0 }), false)).toEqual(waiting);
+    expect(buzzerState(round({ phase: 'REVEAL' }), false)).toEqual(waiting);
+  });
+
+  it('between rounds, gives this player’s points from the last one', () => {
+    const after = (overrides: Partial<PlayerView>) =>
+      buzzerState(round({ phase: 'REVEAL', ...overrides }), false);
+    expect(after({ pointsThisQuestion: 5 })).toMatchObject({
+      kind: 'idle',
+      label: 'Get ready…',
+      detail: '+5',
+      verdict: 'correct',
+    });
+    expect(after({ lockedOut: true })).toMatchObject({ label: 'Get ready…', verdict: 'wrong' });
+    expect(after({ lockedOut: true })).not.toHaveProperty('detail');
+    expect(after({ lockedOut: true, pointsThisQuestion: -1 })).toMatchObject({
+      detail: '−1',
+      verdict: 'wrong',
+    });
+  });
+
+  it('between rounds, takes a false start as before a question', () => {
+    const between = { phase: 'REVEAL', falseStartMs: 500 } as const;
+    expect(buzzerState(round(between), false)).toMatchObject({ label: 'Get ready…', live: true });
+    expect(buzzerState(round(between), true).kind).toBe('early');
+    expect(buzzerState(round({ ...between, falseStart: true }), false).kind).toBe('early');
+  });
+
+  it('opens, takes the buzz, and names the winner as in any game', () => {
+    expect(buzzerState(round({ phase: 'OPEN' }), false)).toMatchObject({
+      kind: 'live',
+      live: true,
+    });
+    expect(buzzerState(round({ phase: 'COLLECTING', hasBuzzed: true }), false).kind).toBe(
+      'pressed',
+    );
+    const lost = { phase: 'BUZZED', winnerId: 'p2', winnerName: 'Ben' } as const;
+    expect(buzzerState(round(lost), false).label).toBe('Ben buzzed first');
+    expect(buzzerState(round({ phase: 'BUZZED', lockedOut: true }), false).kind).toBe('out');
+  });
+
+  it('never says "answer" or "question", in either language', () => {
+    const states: Partial<PlayerView>[] = [
+      { phase: 'LOBBY' },
+      { phase: 'QUESTION' },
+      { phase: 'OPEN' },
+      { phase: 'OPEN', canBuzz: false },
+      { phase: 'COLLECTING', hasBuzzed: true },
+      { phase: 'BUZZED', winnerId: 'p1' },
+      { phase: 'BUZZED', winnerId: 'p2', winnerName: 'Ben' },
+      { phase: 'BUZZED', lockedOut: true },
+      { phase: 'REVEAL', pointsThisQuestion: 1 },
+      { phase: 'FINAL' },
+    ];
+    for (const copy of ['en', 'taglish'] as const) {
+      const text = states.map((s) => JSON.stringify(buzzerState(round({ ...s, copy }), false)));
+      expect(text.join()).not.toMatch(/answer|question|sagot|tanong/i);
+    }
+    expect(buzzerState(round({ phase: 'BUZZED', winnerId: 'p1' }), false).label).toBe(
+      'You’re first!',
+    );
+    expect(buzzerState(round({ phase: 'OPEN', canBuzz: false }), false).label).toBe(
+      'Get ready… you can buzz from the next round',
+    );
+  });
+});
 
 describe('buzzerState', () => {
   it('offers a test buzz in the lobby: a practice press, not a buzz', () => {

@@ -6,7 +6,7 @@ import {
   REOPEN_DELAY_MS,
   TITLE_CARD_MS,
 } from '../shared/constants.js';
-import type { Fx, HostView, View } from '../shared/types.js';
+import type { Fx, HostView, PlayerView, View } from '../shared/types.js';
 import type { ScreenView } from '../shared/types.js';
 import {
   flush,
@@ -319,6 +319,32 @@ describe('socket gateway: hostDevices', () => {
 
     await serverDisconnect(h, player);
     expect(h.rooms.get('ABCD')!.hostDevices).toBe(0);
+  });
+});
+
+describe('socket gateway: screens (F189)', () => {
+  it('tells the phones when the first Screen connects and the last one goes', async () => {
+    const h = await start();
+    const [phone, tv, laptop] = await Promise.all([h.connect(), h.connect(), h.connect()]);
+    const states = record<PlayerView>(phone, 'state');
+    await playerJoin(phone, 'p1', 'Ana');
+    await flush(phone);
+    expect(states.at(-1)!.screenConnected).toBe(false);
+
+    const first = record<ScreenView>(tv, 'state');
+    expect(await screenJoin(tv)).toEqual({ ok: true });
+    expect(first).toHaveLength(1);
+    expect(await screenJoin(laptop, TOKEN)).toEqual({ ok: true });
+    await flush(phone);
+    expect(states.at(-1)!.screenConnected).toBe(true);
+    expect(h.rooms.get('ABCD')!.screens).toBe(2);
+
+    await serverDisconnect(h, tv);
+    await flush(phone);
+    expect(states.at(-1)!.screenConnected).toBe(true);
+    await serverDisconnect(h, laptop);
+    await flush(phone);
+    expect(states.at(-1)!.screenConnected).toBe(false);
   });
 });
 

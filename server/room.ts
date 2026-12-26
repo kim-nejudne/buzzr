@@ -53,6 +53,7 @@ export function createRoom({ code, hostTokenHash, set, settings, now }: NewRoom)
     typed: null,
     autoOpenAt: null,
     hostDevices: 0,
+    screens: 0,
     gameNumber: 1,
     showChoices: false,
     usedQuestionIds: [],

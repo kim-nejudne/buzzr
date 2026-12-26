@@ -81,7 +81,7 @@ export type TimerAction =
 /**
  * Everything the reducer accepts. Client events arrive here after the gateway has checked auth
  * and parsed the payload with zod, and `host:newGame` the same way from the HTTP route;
- * `player:disconnect`, `hostDevices` and timer actions come from the gateway itself.
+ * `player:disconnect`, `hostDevices`, `screens` and timer actions come from the gateway itself.
  * `receivedAt` is the gateway's monotonic `performance.now()` at arrival (DECISIONS F05).
  */
 export type Action =
@@ -93,6 +93,7 @@ export type Action =
   | { type: 'player:leave'; playerId: string }
   | { type: 'player:answer'; playerId: string; text: string }
   | { type: 'hostDevices'; count: number }
+  | { type: 'screens'; count: number }
   | TimerAction
   | { type: 'host:start' }
   | { type: 'host:open' }
@@ -317,6 +318,8 @@ function apply(room: Room, action: Action, now: number): ReduceResult {
       return done(
         action.count === room.hostDevices ? room : { ...room, hostDevices: action.count },
       );
+    case 'screens':
+      return done(action.count === room.screens ? room : { ...room, screens: action.count });
     case 'host:start':
       return hostStart(room, now);
     case 'host:open':

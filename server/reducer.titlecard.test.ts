@@ -156,3 +156,12 @@ describe('hostDevices', () => {
     expect(makeRoom().hostDevices).toBe(0);
   });
 });
+
+describe('screens (F189)', () => {
+  it('stores a new count and ignores the same one', () => {
+    expect(makeRoom().screens).toBe(0);
+    const room = step(makeRoom(), { type: 'screens', count: 1 });
+    expect(room.screens).toBe(1);
+    expect(ok(reduce(room, { type: 'screens', count: 1 }, NOW)).room).toBe(room);
+  });
+});

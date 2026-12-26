@@ -44,7 +44,7 @@ import {
   savePlayer,
   type PlayerIdentity,
 } from '../lib/playerIdentity.js';
-import { pointsText, useCopy, type Translate } from '../lib/copy.js';
+import { pointsText, useCopy, type CopyKey, type Translate } from '../lib/copy.js';
 import { HOVER } from '../lib/hover.js';
 import { ordinal } from '../lib/results.js';
 import { teamOf } from '../lib/teams.js';
@@ -70,7 +70,10 @@ import {
   LINK,
   PILL,
 } from '../lib/ui.js';
+import { cycleSoundLevel, type SoundLevel } from '../lib/sounds.js';
+import { useSoundLevel } from '../lib/useSoundLevel.js';
 import { useWakeLock } from '../lib/useWakeLock.js';
+import { useWinnerSound } from '../lib/useWinnerSound.js';
 
 interface PlayProps {
   /** Tests pass a fake socket. */
@@ -517,8 +520,10 @@ type Panel = 'menu' | 'rename' | 'whosHere' | null;
  * state as a status line, the round BUZZ button, and their rank.
  */
 function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
-  // The local press belongs to one opening; a new question or reopening clears it.
-  const opening = `${view.questionIndex}:${view.openingCounter}`;
+  // The local press belongs to one opening; a new question or reopening clears it. So does the end
+  // of a Free play round: a press after it is a false start for the next one, not that buzz (F189).
+  const betweenRounds = view.freePlay && view.phase === 'REVEAL';
+  const opening = `${view.questionIndex}:${view.openingCounter}${betweenRounds ? ':after' : ''}`;
   const [pressedAt, setPressedAt] = useState<string | null>(null);
   const countdown = useAnswerCountdown(view);
   const buzzCountdown = useBuzzCountdown(view);
@@ -538,6 +543,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
   useWakeLock();
   useOutcomeHaptics(view.me.id);
   useAnswerHaptics(view);
+  useWinnerSound(view);
   const inLobby = view.phase === 'LOBBY';
   const enabled = state.live || state.kind === 'practice';
   const team = teamOf(view.teams, view.me.id);
@@ -600,9 +606,11 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
   }
 
   const inGame = view.questionIndex >= 0;
-  // Two lines, "Question 3 of 12" over the heading and "Tap to buzz in" under it (09 § Open 3).
+  // Two lines, "Question 3 of 12" ("Round 3" in Free play) over the heading and "Tap to buzz in" under it (09 § Open 3).
   const progress = inGame
-    ? t('questionOf', { n: view.questionIndex + 1, count: view.questionCount })
+    ? view.freePlay
+      ? t('round', { n: view.questionIndex + 1 })
+      : t('questionOf', { n: view.questionIndex + 1, count: view.questionCount })
     : null;
   const hint =
     // Only while the buzzers are open: the drained buzzer still takes a false start (F159).
@@ -717,6 +725,8 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
                 {t('changeName')}
               </button>
             )}
+            {/* Only Free play makes a sound on the phone (F189). */}
+            {view.freePlay && <SoundButton />}
             <ConfirmButton
               label={t('leaveGame')}
               confirmLabel={t('confirmLeave')}
@@ -951,6 +961,23 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
       )}
       <Toast toast={toast} />
     </main>
+  );
+}
+
+const SOUND_LEVEL_COPY: Record<SoundLevel, CopyKey> = {
+  on: 'soundOn',
+  quiet: 'soundQuiet',
+  muted: 'soundMuted',
+};
+
+/** Cycles Sound on, Quiet and Muted, labelled with the current level, as on the Screen (F62). */
+function SoundButton() {
+  const level = useSoundLevel();
+  const t = useCopy();
+  return (
+    <button type="button" onClick={cycleSoundLevel} className={BUTTON_SMALL}>
+      {t(SOUND_LEVEL_COPY[level])}
+    </button>
   );
 }
 
@@ -1238,8 +1265,23 @@ function BuzzerStatus({
       {state.label}
     </h1>
   );
+  const wrong = state.verdict === 'wrong' || state.detail?.startsWith('−');
+  const chip = (state.detail || state.verdict) && (
+    // Points as a game-state chip with its word (design.md Rules): win for a score, stop for
+    // a wrong answer or a penalty. A figure under 40px, so Sofia Sans 800.
+    // The word is a step smaller, so "Correct! +100" holds one line at 375 (F159).
+    <span
+      data-points-chip
+      data-verdict={state.verdict}
+      className={`flex flex-wrap items-baseline gap-x-3 rounded-control px-3 py-1 font-sans text-2xl leading-none font-extrabold tabular-nums ${
+        wrong ? 'bg-stop text-stop-ink' : 'bg-win text-win-ink'
+      }`}
+    >
+      {state.verdict && <span className="text-lg">{t(state.verdict)}</span>}
+      {state.detail && <span>{state.detail}</span>}
+    </span>
+  );
   if (revealed) {
-    const wrong = state.verdict === 'wrong' || state.detail?.startsWith('−');
     // A caption is set only when this player's own answer was right.
     const right = !wrong && (state.verdict === 'correct' || state.caption !== undefined);
     return (
@@ -1257,21 +1299,7 @@ function BuzzerStatus({
           {state.caption ?? t('answer')}
         </p>
         {heading}
-        {(state.detail || state.verdict) && (
-          // Points as a game-state chip with its word (design.md Rules): win for a score, stop for
-          // a wrong answer or a penalty. A figure under 40px, so Sofia Sans 800.
-          // The word is a step smaller, so "Correct! +100" holds one line at 375 (F159).
-          <span
-            data-points-chip
-            data-verdict={state.verdict}
-            className={`flex flex-wrap items-baseline gap-x-3 rounded-control px-3 py-1 font-sans text-2xl leading-none font-extrabold tabular-nums ${
-              wrong ? 'bg-stop text-stop-ink' : 'bg-win text-win-ink'
-            }`}
-          >
-            {state.verdict && <span className="text-lg">{t(state.verdict)}</span>}
-            {state.detail && <span>{state.detail}</span>}
-          </span>
-        )}
+        {chip}
       </section>
     );
   }
@@ -1297,6 +1325,8 @@ function BuzzerStatus({
       )}
       {heading}
       {hint && <p className={`text-muted ${compact ? 'short:hidden' : ''}`}>{hint}</p>}
+      {/* Between Free play rounds: what the last one gave this player (F189). */}
+      {chip && <div className="mt-2">{chip}</div>}
     </Block>
   );
 }

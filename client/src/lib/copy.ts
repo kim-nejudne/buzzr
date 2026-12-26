@@ -14,6 +14,9 @@ const EN = {
   clickToTest: 'Click or press Space to test your buzzer',
   getReady: 'Get ready…',
   lateJoiner: 'Get ready… you can buzz from the next question',
+  // The Free play pairs of lateJoiner and youreFirst: rounds, and nothing to answer (F189).
+  lateJoinerRound: 'Get ready… you can buzz from the next round',
+  youreFirstRound: 'You’re first!',
   tooEarly: 'Too early!',
   answerSent: 'Answer sent',
   buzzed: 'Buzzed…',
@@ -32,6 +35,8 @@ const EN = {
   rankOf: '{rank} of {count}',
   // ---------- Phone: around the buzzer ----------
   questionOf: 'Question {n} of {count}',
+  // Free play's progress: rounds have no last one (F189).
+  round: 'Round {n}',
   tapToBuzzIn: 'Tap to buzz in',
   clickToBuzzIn: 'Click or press Space to buzz in',
   // Beside the Space key shown under the buzzer on a mouse (PLY-10).
@@ -43,6 +48,10 @@ const EN = {
   changeName: 'Change name',
   leaveGame: 'Leave game',
   confirmLeave: 'Confirm leave',
+  // The menu's sound button in Free play (F189).
+  soundOn: 'Sound on',
+  soundQuiet: 'Quiet',
+  soundMuted: 'Muted',
   gameOver: 'Game over',
   teamRank: '{rank} of {count} teams · {points}',
   secondToBuzz: 'second to buzz',
@@ -111,6 +120,8 @@ const TAGLISH: Record<CopyKey, string> = {
   clickToTest: 'I-click o pindutin ang Space para i-test ang buzzer mo',
   getReady: 'Humanda ka…',
   lateJoiner: 'Humanda ka… makaka-buzz ka na sa next question',
+  lateJoinerRound: 'Humanda ka… makaka-buzz ka na sa next round',
+  youreFirstRound: 'Ikaw ang una!',
   tooEarly: 'Masyadong maaga!',
   answerSent: 'Sent na ang sagot mo',
   buzzed: 'Naka-buzz ka na…',
@@ -129,6 +140,7 @@ const TAGLISH: Record<CopyKey, string> = {
   rankOf: '{rank} sa {count}',
   // ---------- Phone: around the buzzer ----------
   questionOf: 'Tanong {n} sa {count}',
+  round: 'Round {n}',
   tapToBuzzIn: 'I-tap para mag-buzz',
   clickToBuzzIn: 'I-click o pindutin ang Space para mag-buzz',
   spaceToBuzz: 'para mag-buzz',
@@ -139,6 +151,9 @@ const TAGLISH: Record<CopyKey, string> = {
   changeName: 'Palitan ang pangalan',
   leaveGame: 'Umalis sa game',
   confirmLeave: 'Sigurado, aalis na',
+  soundOn: 'May tunog',
+  soundQuiet: 'Mahina',
+  soundMuted: 'Naka-mute',
   gameOver: 'Tapos na ang game',
   teamRank: '{rank} sa {count} na team · {points}',
   secondToBuzz: 'segundo para mag-buzz',

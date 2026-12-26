@@ -95,6 +95,13 @@ describe('sounds', () => {
     expect(howler.ctx.resume).toHaveBeenCalledOnce();
   });
 
+  it('startSounds can load one sound, and later the rest without loading it again (F189)', async () => {
+    await startSounds(['buzz']);
+    expect(howler.created.map((h) => h.src)).toEqual([[soundUrl('buzz')]]);
+    await startSounds();
+    expect(howler.created).toHaveLength(SOUND_NAMES.length);
+  });
+
   it('playSound plays only the named sound, and logs it for the playtest', async () => {
     await startSounds();
     playSound('correct');

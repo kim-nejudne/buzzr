@@ -68,6 +68,7 @@ function playerView(overrides: Partial<PlayerView> = {}): PlayerView {
     category: null,
     difficulty: null,
     freePlay: false,
+    screenConnected: false,
     phase: 'LOBBY',
     questionIndex: -1,
     questionCount: 10,
@@ -131,6 +132,69 @@ function lastJoin(socket: FakeSocket) {
   if (!join) throw new Error('no player:join sent');
   return join;
 }
+
+describe('Play in Free play (F189)', () => {
+  async function joined(overrides: Partial<PlayerView> = {}) {
+    stubExists(true);
+    savePlayer('WXYZ', { playerId: 'p1', name: 'Ana' });
+    const { sockets } = renderPlay();
+    await vi.waitFor(() => expect(sockets).toHaveLength(1));
+    const socket = sockets[0]!;
+    act(() => lastJoin(socket).ack({ ok: true }));
+    const state = (next: Partial<PlayerView>) =>
+      socket.fire('state', playerView({ title: 'Free play', questionCount: 0, ...next }));
+    state({ freePlay: true, ...overrides });
+    return { socket, state };
+  }
+  const status = () => screen.getByRole('heading', { level: 1 }).textContent;
+  const buzzer = () => screen.getByRole('button', { name: 'BUZZ' }) as HTMLButtonElement;
+
+  it('counts rounds, and between them shows Get ready with the last round’s points', async () => {
+    const { state } = await joined({ phase: 'OPEN', questionIndex: 0, openingCounter: 1 });
+    expect(screen.getByText('Round 1')).toBeTruthy();
+    state({ freePlay: true, phase: 'REVEAL', questionIndex: 0, pointsThisQuestion: 1 });
+    expect(status()).toBe('Get ready…');
+    expect(document.querySelector('[data-points-chip]')!.textContent).toBe('Correct!+1');
+    expect(document.querySelector('[data-card]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/answer|question/i);
+    state({ freePlay: true, phase: 'OPEN', questionIndex: 1, openingCounter: 2 });
+    expect(screen.getByText('Round 2')).toBeTruthy();
+    expect(document.querySelector('[data-points-chip]')).toBeNull();
+  });
+
+  it('a buzz in the round is not a false start after it; a press after it is', async () => {
+    const round = {
+      freePlay: true,
+      questionIndex: 0,
+      openingCounter: 1,
+      falseStartMs: 500 as const,
+    };
+    const { socket, state } = await joined({ ...round, phase: 'OPEN' });
+    const buzzes = () => socket.emitted.filter((e) => e.event === 'player:buzz').length;
+    fireEvent.pointerDown(buzzer(), { button: 0 });
+    expect(buzzes()).toBe(1);
+    state({ ...round, phase: 'REVEAL' });
+    expect(status()).toBe('Get ready…');
+    fireEvent.pointerDown(buzzer(), { button: 0 });
+    expect(buzzes()).toBe(2);
+    expect(status()).toBe('Too early!');
+  });
+
+  it('the menu has a sound button that cycles and is kept on the device', async () => {
+    const { state } = await joined();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sound on' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quiet' }));
+    expect(screen.getByRole('button', { name: 'Muted' })).toBeTruthy();
+    expect(localStorage.getItem('buzzr:soundLevel')).toBe('muted');
+    expect(buttonsWithNoHover()).toEqual([]);
+    state({ freePlay: true, copy: 'taglish' });
+    expect(screen.getByRole('button', { name: 'Naka-mute' })).toBeTruthy();
+    // A question-set game makes no sound on the phone, so it has no button.
+    state({ freePlay: false });
+    expect(screen.queryByRole('button', { name: 'Muted' })).toBeNull();
+  });
+});
 
 describe('Play', () => {
   it('checks that the room exists before showing the name form', async () => {

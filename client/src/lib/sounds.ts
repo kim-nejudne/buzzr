@@ -30,7 +30,7 @@ export function soundForFx(fx: Fx): SoundName | null {
   return fx.kind === 'buzzTimeUp' ? 'timeUp' : fx.kind;
 }
 
-/** The Screen's sound levels, in the order the sound button and `M` cycle them (UI spec, Screen view). */
+/** A device's sound levels, in the order the sound button and `M` cycle them (UI spec, Screen view). */
 export type SoundLevel = 'on' | 'quiet' | 'muted';
 
 export const SOUND_LEVELS: readonly SoundLevel[] = ['on', 'quiet', 'muted'];
@@ -85,10 +85,10 @@ export function subscribeSoundLevel(listener: () => void): () => void {
   return () => levelListeners.delete(listener);
 }
 
-// Howler loads on demand, so only a Screen downloads it.
+// Howler loads on demand, so only a Screen and a phone in Free play (F189) download it.
 let howler: Promise<typeof import('howler')> | null = null;
 let howlerGlobal: typeof import('howler').Howler | null = null;
-let sounds: Map<SoundName, Howl> | null = null;
+let sounds = new Map<SoundName, Howl>();
 
 function loadHowler(): Promise<typeof import('howler')> {
   howler ??= import('howler');
@@ -101,17 +101,21 @@ export function preloadSounds(): void {
 }
 
 /**
- * Loads every sound and unlocks audio. Call it from a click or key press: browsers only let a
- * page start audio after a user gesture. If Howler fails to load, the Screen stays silent.
+ * Loads the sounds, every one unless `names` says which, and unlocks audio. Call it from a click or
+ * key press: browsers only let a page start audio after a user gesture. Called without one, as on a
+ * phone, Howler unlocks the audio on the next touch or key. If Howler fails to load, the device
+ * stays silent.
  */
-export async function startSounds(): Promise<void> {
-  if (sounds) return;
+export async function startSounds(names: readonly SoundName[] = SOUND_NAMES): Promise<void> {
+  if (names.every((name) => sounds.has(name))) return;
   try {
     const { Howl, Howler } = await loadHowler();
     // The stored level applies before any sound can play.
     Howler.volume(SOUND_LEVEL_VOLUME[getSoundLevel()]);
     howlerGlobal = Howler;
-    sounds ??= new Map(SOUND_NAMES.map((name) => [name, new Howl({ src: [soundUrl(name)] })]));
+    for (const name of names) {
+      if (!sounds.has(name)) sounds.set(name, new Howl({ src: [soundUrl(name)] }));
+    }
     // Howler would otherwise wait for the next gesture to resume a suspended AudioContext.
     if (Howler.ctx?.state === 'suspended') await Howler.ctx.resume();
   } catch {
@@ -123,12 +127,12 @@ export async function startSounds(): Promise<void> {
 export function playSound(name: SoundName): void {
   // The playtest reads this line to check which sounds fired.
   if (import.meta.env.DEV) console.debug(`[sound] ${name}`);
-  sounds?.get(name)?.play();
+  sounds.get(name)?.play();
 }
 
 /** Forgets the loaded sounds and the in-memory level, for tests. */
 export function resetSounds(): void {
-  sounds = null;
+  sounds = new Map();
   howler = null;
   howlerGlobal = null;
   memoryLevel = 'on';

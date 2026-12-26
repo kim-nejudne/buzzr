@@ -964,3 +964,8 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F203 | A question that still has no good choices after three rounds is left without them, and the level is reported short | It plays as a normal question, which is better than a doubtful choice |
 | 2026-12-26 | F203 | Sets without a difficulty are not offered Add choices | Regenerate has the same limit: the prompts need a level |
 | 2026-12-26 | F203 | The per-question PUT keeps the wrong choices when they are not sent, and an empty list removes them | An older open page cannot wipe them, and Undo can still put back a question that had none |
+| 2026-12-26 | F189 | Between Free play rounds the last round's points show as the reveal's chip ("Correct! +1", "Wrong") under "Get ready…", with that round's number above | The same chip and words as a set game's reveal, and a wrong answer with no penalty still gets its word |
+| 2026-12-26 | F189 | The winner's phone reads "You're first!" in Free play, without "Answer now" | A made-up game may have nothing to answer |
+| 2026-12-26 | F189 | A press after a round's end is a false start for the next round, never the last round's buzz | The phone's local press is kept per opening, and the opening number does not change until the next round opens |
+| 2026-12-26 | F189 | The phone's sound button shows only in Free play, and shares the device's stored level with the Screen | A phone makes no sound in a set game, so the button would do nothing there |
+| 2026-12-26 | F189 | A connected Screen silences the phones even if it is muted or still on "Click to start" | The done-when says any connected Screen. The server does not know a Screen's sound level |

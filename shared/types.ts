@@ -194,6 +194,7 @@ export interface Room {
   // REVEAL while the next round waits to auto-open (F185)
   autoOpenAt: number | null;
   hostDevices: number; // connected host remotes (not a Screen holding the token)
+  screens: number; // connected Screens, with or without the token (F189)
   gameNumber: number; // 1 for the room's first game; `host:newGame` adds 1 (F76)
   // SPEC-QUESTION: showChoices is not in the spec's Room; see DECISIONS (F199).
   showChoices: boolean; // `multipleChoice` as it was when the current question came up
@@ -395,6 +396,8 @@ export interface PlayerView {
   difficulty: Difficulty | null;
   /** As `SharedRoomView.freePlay` (F185). */
   freePlay: boolean;
+  /** A Screen is connected, so it plays the sounds and the phones stay silent (F189). */
+  screenConnected: boolean;
   phase: Phase;
   questionIndex: number;
   questionCount: number;

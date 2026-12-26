@@ -255,6 +255,13 @@ describe('toView: screen', () => {
     });
   });
 
+  it('tells a phone whether a Screen is connected (F189)', () => {
+    const players = { p1: makePlayer('p1') };
+    const connected = (screens: number) =>
+      toView(makeRoom({ players, screens }), 'player', 'p1').screenConnected;
+    expect([0, 1, 2].map(connected)).toEqual([false, true, true]);
+  });
+
   it('carries hostDevices, the count of connected host remotes', () => {
     expect(toView(makeRoom(), 'screen').hostDevices).toBe(0);
     expect(toView(makeRoom({ hostDevices: 2 }), 'screen').hostDevices).toBe(2);

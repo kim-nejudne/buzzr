@@ -26,11 +26,11 @@ export type BuzzerKind =
 export interface BuzzerState {
   kind: BuzzerKind;
   label: string;
-  /** A second line: the points scored at reveal, or the final score. */
+  /** A second line: the points scored at reveal or in the last Free play round, or the final score. */
   detail?: string;
   /** The small heading over the reveal card, when it is not "Answer". */
   caption?: string;
-  /** At reveal, the word on the points chip: this player was judged or marked right, or wrong. */
+  /** At reveal, and between Free play rounds, the word on the points chip: this player was judged or marked right, or wrong. */
   verdict?: 'correct' | 'wrong';
   /** The winner's seconds left to answer, while an answer time runs. */
   secondsLeft?: number;
@@ -57,6 +57,12 @@ export function buzzerState(
   const idle = (label: string): BuzzerState => ({ kind: 'idle', label, live: false });
   const tooEarly = (): BuzzerState => ({ kind: 'early', label: t('tooEarly'), live: false });
   const lockedOut = (): BuzzerState => ({ kind: 'out', label: t('lockedOutRound'), live: false });
+  /** Before an opening. With false starts on, the grey button still takes a press (F71). */
+  const waiting = (): BuzzerState => {
+    if (view.falseStartMs === 0) return idle(t('getReady'));
+    if (pressed || view.falseStart) return tooEarly();
+    return { kind: 'idle', label: t('getReady'), live: true };
+  };
   switch (view.phase) {
     case 'LOBBY':
       // A test buzz: the server answers it with `fx practice` only (DECISIONS F59).
@@ -71,10 +77,7 @@ export function buzzerState(
     case 'QUESTION':
       // A typed question has no buzzer, so no false start either (DECISIONS, F85).
       if (view.typed) return idle(t('getReady'));
-      // With false starts on, the grey button still takes a press: the server records it (F71).
-      if (view.falseStartMs === 0) return idle(t('getReady'));
-      if (pressed || view.falseStart) return tooEarly();
-      return { kind: 'idle', label: t('getReady'), live: true };
+      return waiting();
     case 'OPEN':
     case 'COLLECTING':
       if (view.lockedOut) return lockedOut();
@@ -82,7 +85,7 @@ export function buzzerState(
       if (view.falseStart && held) return tooEarly();
       if (pressed || view.hasBuzzed) return { kind: 'pressed', label: t('buzzed'), live: false };
       // Joined during this opening: a press could not count, so none is sent (DECISIONS F39).
-      if (!view.canBuzz) return idle(t('lateJoiner'));
+      if (!view.canBuzz) return idle(t(view.freePlay ? 'lateJoinerRound' : 'lateJoiner'));
       return { kind: 'live', label: t('buzzersOpenPhone'), live: true };
     case 'BUZZED':
       // A wrong answer stays BUZZED until the buzzers reopen (DECISIONS #5): the judged winner is
@@ -92,7 +95,7 @@ export function buzzerState(
         if (countdown?.up) return { kind: 'won', label: t('timeUp'), live: false };
         return {
           kind: 'won',
-          label: t('youreFirst'),
+          label: t(view.freePlay ? 'youreFirstRound' : 'youreFirst'),
           ...(countdown && { secondsLeft: countdown.secondsLeft }),
           live: false,
         };
@@ -111,6 +114,16 @@ export function buzzerState(
         live: false,
       };
     case 'REVEAL':
+      // Free play's pause between rounds: nothing to reveal, only what the last one gave (F189).
+      if (view.freePlay) {
+        const state = waiting();
+        if (state.kind === 'early') return state;
+        return {
+          ...state,
+          ...(view.pointsThisQuestion !== 0 && { detail: signedPoints(view.pointsThisQuestion) }),
+          ...revealVerdict(view),
+        };
+      }
       if (gotItRight(view)) {
         return {
           kind: 'revealed',

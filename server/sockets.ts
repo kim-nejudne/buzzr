@@ -213,12 +213,14 @@ export function attachSockets(
 
   /**
    * Tells the room how many host remotes are connected, so the Screen lobby can fold its settings
-   * (F66). Returns whether the count changed, and so went out to every device.
+   * (F66), or how many Screens, so phones stay silent beside one (F189). Returns whether the count
+   * changed, and so went out to every device.
    */
-  function countHostDevices(code: string): boolean {
-    const count = io.sockets.adapter.rooms.get(hostRoom(code))?.size ?? 0;
-    if (rooms.get(code)?.hostDevices === count) return false;
-    return dispatch(code, { type: 'hostDevices', count }).ok;
+  function countDevices(code: string, type: 'hostDevices' | 'screens'): boolean {
+    const devices = type === 'screens' ? screenRoom(code) : hostRoom(code);
+    const count = io.sockets.adapter.rooms.get(devices)?.size ?? 0;
+    if (rooms.get(code)?.[type] === count) return false;
+    return dispatch(code, { type, count }).ok;
   }
 
   /** A join outside the reducer still counts as activity, or the sweeper could close a live room. */
@@ -248,7 +250,8 @@ export function attachSockets(
       // SPEC-QUESTION: a token authorises host actions only; the Screen still gets ScreenView (DECISIONS #2, F07).
       socket.data = { ...socket.data, code, role: 'screen', canHost: hostToken !== undefined };
       void socket.join([anyRoom(code), screenRoom(code)]);
-      socket.emit('state', toView(touch(room), 'screen'));
+      // As for a host remote: a new count reaches every device, this one included.
+      if (!countDevices(code, 'screens')) socket.emit('state', toView(touch(room), 'screen'));
       return { ok: true };
     });
 
@@ -260,7 +263,7 @@ export function attachSockets(
       socket.data = { ...socket.data, code, role: 'host', canHost: true };
       void socket.join([anyRoom(code), hostRoom(code)]);
       // A new count reaches every device, this one included; otherwise only this one needs a state.
-      if (!countHostDevices(code)) socket.emit('state', toView(touch(room), 'host'));
+      if (!countDevices(code, 'hostDevices')) socket.emit('state', toView(touch(room), 'host'));
       // The pairing QR has done its job: every other device showing it closes it (F38).
       socket.to([screenRoom(code), hostRoom(code)]).emit('host:paired', {});
       return { ok: true };
@@ -383,7 +386,8 @@ export function attachSockets(
     socket.on('disconnect', () => {
       const { code, role, playerId } = socket.data;
       // Socket.IO has already taken the socket out of its rooms, so the count leaves it out.
-      if (role === 'host' && code && rooms.get(code)) countHostDevices(code);
+      if (role === 'host' && code && rooms.get(code)) countDevices(code, 'hostDevices');
+      if (role === 'screen' && code && rooms.get(code)) countDevices(code, 'screens');
       if (role !== 'player' || !code || !playerId) return;
       // A phone that reconnected before its old socket timed out is still here: keep it connected.
       if (io.sockets.adapter.rooms.get(playerRoom(code, playerId))?.size) return;

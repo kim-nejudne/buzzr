@@ -40,6 +40,7 @@ function makeRoom(code: string, lastActivityAt = T0): Room {
     typed: null,
     autoOpenAt: null,
     hostDevices: 0,
+    screens: 0,
     gameNumber: 1,
     showChoices: false,
     usedQuestionIds: [],

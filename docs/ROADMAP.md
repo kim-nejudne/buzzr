@@ -523,17 +523,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F188 Free play on the landing page
 
-- [ ] F189 Player phone in Free play, with the winner's buzz sound
-  - Spec: Proposed spec changes, Free play (Player view)
-  - Depends: F185
-  - Done when:
-    - Between rounds the phone reads "Get ready…", with this player's points from the last round. Nothing says "answer" or "question".
-    - The phone of the player who won the buzz plays the buzz sound, once per win. A reconnect never replays it.
-    - Phones stay silent while any Screen is connected to the room. The gateway counts Screens as it counts host remotes.
-    - The top bar's menu has a sound button (Sound on, Quiet, Muted), kept per device.
-    - The audio library loads only in a Free play room, so other players' phones don't download it.
-    - Checked by Kim on a real iPhone and a real Android phone: the first buzz after joining is heard. An iPhone on silent may stay quiet; note what happens.
-  - Tests: `buzzerState.test.ts` for each Free play state; a sound test for winner, loser, a connected Screen, muted and reconnect.
+- [x] F189 Player phone in Free play, with the winner's buzz sound
 
 - [ ] F190 The Screen in Free play
   - Spec: Proposed spec changes, Free play (Screen view)
