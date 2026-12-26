@@ -96,6 +96,8 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     code: 'WXYZ',
     freePlay: false,
     title: 'Sample quiz',
+    category: null,
+    difficulty: null,
     phase: 'LOBBY',
     questionIndex: -1,
     questionCount: 10,
@@ -610,6 +612,19 @@ describe('Host remote', () => {
         fireEvent.click(within(picker).getByRole('button', { name: 'Build a game' }));
         expect(within(picker).getByRole('button', { name: 'Start new game' })).toBeTruthy();
         expect(within(picker).getByRole('checkbox', { name: 'Keep scores' })).toBeTruthy();
+      });
+
+      it('names the category and level at the very top, also mid-game (F197)', () => {
+        for (const view of [
+          final([player(1)]),
+          hostView({ phase: 'OPEN', questionIndex: 0, question: question(1) }),
+        ]) {
+          remote({ ...view, category: 'Animals', difficulty: 'easy' });
+          const strip = screen.getByRole('main').firstElementChild!;
+          expect(strip.textContent).toBe('Animals · Easy');
+          expect(strip.className).toContain('sticky');
+          cleanup();
+        }
       });
 
       it('names the game from game 2 on, with no totals of the night (F195)', () => {
@@ -1810,7 +1825,7 @@ describe('Host remote: phone layout (F98)', () => {
   it('the tablist is stuck to the top on a solid fill (HST-02)', () => {
     remote(inPhase('QUESTION'));
     const holder = screen.getByRole('tablist').parentElement!;
-    expect(holder.className).toContain('sticky top-0');
+    expect(holder.className).toContain('sticky top-7');
     expect(holder.className).toContain('bg-bg');
   });
 

@@ -483,14 +483,7 @@ Source: `docs/ux/10-live-review-fixes.md` (every finding from the 2026-11-17 UI/
 
 - [x] F196 Pinned category search
 
-- [ ] F197 Category and level on the phones
-  - Spec: Proposed spec changes, Game night fixes (Player view, Host remote)
-  - Done when:
-    - A strip at the very top of the player's phone and the remote reads "Animals · Easy" in every phase. The level follows the room's language on the player's phone.
-    - It is always one line. A long category is cut with "…"; the level never is.
-    - Holding the strip shows the whole text over the page while held, with no layout shift and no text selection or callout. A keyboard and a screen reader get the whole text too.
-    - A set with no category shows its title. Free play shows "Free play".
-  - Tests: views tests for the new fields; phone and remote tests for the text, the hold and each fallback. Playtest at 320×568 and 375×667.
+- [x] F197 Category and level on the phones
 
 - [ ] F198 Change level from Game over
   - Spec: Proposed spec changes, Game night fixes (Final)

@@ -34,6 +34,7 @@ import { ConnectionDot } from '../components/ConnectionDot.js';
 import { Icon } from '../components/Icon.js';
 import { PlayerAvatar } from '../components/PlayerAvatar.js';
 import { ShareResults } from '../components/ShareResults.js';
+import { SetStrip } from '../components/SetStrip.js';
 import { Toast, useToast } from '../components/Toast.js';
 import { roomExists } from '../lib/api.js';
 import { BUZZER_LOOK } from '../lib/buzzerLook.js';
@@ -639,6 +640,11 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
     // From `md`, one centred shell holds the top bar, the stage and Who's here, so nothing sits at
     // the window's edges; from `lg` the shell is framed like a device (PLY-07).
     <main className="relative flex h-dvh touch-none flex-col overflow-hidden bg-bg select-none [-webkit-touch-callout:none] md:mx-auto md:w-full md:max-w-2xl lg:my-6 lg:h-[calc(100dvh-3rem)] lg:border-2 lg:border-ink">
+      <SetStrip
+        title={view.title}
+        category={view.category}
+        level={view.difficulty && t(view.difficulty)}
+      />
       {/* The top bar: the well over the status block's 4px ink rule (12 § Surfaces F176). */}
       <header className="flex shrink-0 items-center justify-between gap-2 border-b-4 border-ink bg-surface px-4 py-2 short:py-1">
         <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -727,7 +733,7 @@ function Buzzer({ view, send, answer, rename, leave }: BuzzerProps) {
           />
           <div
             id="player-menu"
-            className="absolute top-16 right-4 z-20 flex w-72 flex-col gap-3 rounded-card border border-edge bg-surface p-3"
+            className="absolute top-23 right-4 z-20 flex w-72 short:top-20 flex-col gap-3 rounded-card border border-edge bg-surface p-3"
           >
             {inLobby && (
               <button type="button" onClick={() => setPanel('rename')} className={BUTTON_SMALL}>

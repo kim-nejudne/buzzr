@@ -40,6 +40,8 @@ function hostView(overrides: Partial<HostView> = {}): HostView {
     code: 'WXYZ',
     freePlay: false,
     title: 'Quiz',
+    category: null,
+    difficulty: null,
     phase: 'QUESTION',
     questionIndex: 1,
     questionCount: 5,

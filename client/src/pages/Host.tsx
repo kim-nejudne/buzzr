@@ -18,6 +18,7 @@ import { ChoiceTally } from '../components/ChoiceTally.js';
 import { AlsoBuzzed, PrimaryAction } from '../components/PrimaryAction.js';
 import { ReadAloudJoin, ReadAloudQuestion } from '../components/ReadAloud.js';
 import { SecondaryActions } from '../components/SecondaryActions.js';
+import { SetStrip } from '../components/SetStrip.js';
 import { ShareResults } from '../components/ShareResults.js';
 import { Toast, useToast } from '../components/Toast.js';
 import { TypedMarking } from '../components/TypedMarking.js';
@@ -35,6 +36,7 @@ import { clearHostToken, loadHostToken, saveHostToken, tokenFromHash } from '../
 import { primaryFor } from '../lib/hostControls.js';
 import { isCompleteRoomCode } from '../lib/roomCode.js';
 import { useRoomStore } from '../lib/roomStore.js';
+import { DIFFICULTY_LABELS } from '../lib/setLabels.js';
 import { ordinal } from '../lib/results.js';
 import { cardFromRoom } from '../lib/resultsCard.js';
 import { createSocket, type GameSocket } from '../lib/socket.js';
@@ -277,6 +279,13 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
     <main
       className={`mx-auto flex min-h-dvh w-full flex-col px-4 ${desktop ? 'h-dvh max-w-6xl lg:px-8' : 'max-w-md md:max-w-2xl'}`}
     >
+      {/* Stuck with the tabs under it, so the category stays in view on a long list (F197). */}
+      <SetStrip
+        title={view.title}
+        category={view.category}
+        level={view.difficulty && DIFFICULTY_LABELS[view.difficulty]}
+        className="sticky top-0 z-30 -mx-4 lg:-mx-8"
+      />
       {/* One line, so the tabs and the action bar leave the most room to the content (HST-02). */}
       <header className="flex items-center gap-2 pt-3 pb-2">
         {/* HOST in amber Antonio over the room line (design.md Rules, display lines). */}
@@ -347,8 +356,8 @@ function HostRemote({ view, hostToken, send }: HostRemoteProps) {
         </div>
       ) : (
         <>
-          {/* Stuck under the top edge, on a solid fill, so the tabs stay in reach on a long list (HST-02). */}
-          <div className="sticky top-0 z-20 -mx-4 bg-bg px-4 py-2">
+          {/* Stuck under the category strip, on a solid fill, so the tabs stay in reach on a long list (HST-02). */}
+          <div className="sticky top-7 z-20 -mx-4 bg-bg px-4 py-2 short:top-6">
             <div
               role="tablist"
               aria-label="Remote"

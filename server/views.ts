@@ -59,8 +59,6 @@ function screenView(room: Room): ScreenView {
     players: ranked.map(publicPlayer),
     question: current ? screenQuestion(current, isRevealed(room)) : null,
     nextImageId: nextQuestion(room)?.imageId ?? null,
-    category: room.set.category ?? null,
-    difficulty: room.set.difficulty ?? null,
     hostDevices: room.hostDevices,
     choice: choiceView(room, isRevealed(room)),
     typed: typedView(room, isRevealed(room)),
@@ -91,6 +89,9 @@ function playerView(room: Room, playerId: string): PlayerView {
   return {
     role: 'player',
     code: room.code,
+    title: room.set.title,
+    category: room.set.category ?? null,
+    difficulty: room.set.difficulty ?? null,
     freePlay: room.freePlay,
     phase: room.phase,
     questionIndex: room.questionIndex,
@@ -150,6 +151,8 @@ function shared(room: Room) {
   return {
     code: room.code,
     title: room.set.title,
+    category: room.set.category ?? null,
+    difficulty: room.set.difficulty ?? null,
     freePlay: room.freePlay,
     phase: room.phase,
     questionIndex: room.questionIndex,

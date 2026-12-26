@@ -328,6 +328,9 @@ export interface BoardView {
 interface SharedRoomView {
   code: string;
   title: string;
+  /** The set's category and difficulty; null when the set has none. */
+  category: string | null;
+  difficulty: Difficulty | null;
   /** No question set: `questionIndex` counts rounds and `questionCount` is 0 (F185). */
   freePlay: boolean;
   phase: Phase;
@@ -367,9 +370,6 @@ export interface ScreenView extends SharedRoomView {
   question: ScreenQuestion | null; // null in LOBBY
   /** The next question's image (in LOBBY, the first's), so the Screen can preload it. */
   nextImageId: string | null;
-  /** The set's category and difficulty, for the title card; null when the set has none. */
-  category: string | null;
-  difficulty: Difficulty | null;
   /** Connected host remotes, not counting the Screen itself: the lobby folds its settings then. */
   hostDevices: number;
   /** The current question's choices; null unless it is a choice question (F85). */
@@ -404,6 +404,10 @@ export interface LobbyPlayer {
 export interface PlayerView {
   role: 'player';
   code: string;
+  /** The set's, for the strip at the top of the phone (F197). */
+  title: string;
+  category: string | null;
+  difficulty: Difficulty | null;
   /** As `SharedRoomView.freePlay` (F185). */
   freePlay: boolean;
   phase: Phase;

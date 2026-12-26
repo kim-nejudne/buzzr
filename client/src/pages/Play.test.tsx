@@ -66,6 +66,9 @@ function playerView(overrides: Partial<PlayerView> = {}): PlayerView {
   const base: Omit<PlayerView, 'canBuzz'> = {
     role: 'player',
     code: 'WXYZ',
+    title: 'Pub Quiz',
+    category: null,
+    difficulty: null,
     freePlay: false,
     phase: 'LOBBY',
     questionIndex: -1,
@@ -1098,6 +1101,17 @@ describe('Play result states', () => {
     const socket = await joined();
     socket.fire('state', playerView({ phase: 'FINAL', questionIndex: 9 }));
     expect(screen.queryByRole('button', { name: 'Share results' })).toBeNull();
+  });
+
+  it('names the category and level at the very top in every phase, in the room’s language (F197)', async () => {
+    const socket = await joined();
+    const named = { category: 'Animals', difficulty: 'easy' } as const;
+    for (const phase of ['LOBBY', 'QUESTION', 'OPEN', 'BUZZED', 'REVEAL', 'FINAL'] as const) {
+      socket.fire('state', playerView({ phase, questionIndex: 1, ...named }));
+      expect(screen.getByRole('main').firstElementChild!.textContent).toBe('Animals · Easy');
+    }
+    socket.fire('state', playerView({ copy: 'taglish', ...named }));
+    expect(screen.getByRole('main').firstElementChild!.textContent).toBe('Animals · Madali');
   });
 
   it('has no rank in the top bar in the lobby', async () => {

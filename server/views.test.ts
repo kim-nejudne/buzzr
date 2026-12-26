@@ -256,6 +256,22 @@ describe('toView: screen', () => {
     });
   });
 
+  it('gives every role the title, category and difficulty for the phones’ strip (F197)', () => {
+    const set = { ...makeSet(), category: 'Science', difficulty: 'hard' as const };
+    for (const phase of ['LOBBY', 'OPEN', 'REVEAL', 'FINAL'] as const) {
+      const named = midGame(phase, { set });
+      const plain = midGame(phase);
+      for (const [room, category, difficulty] of [
+        [named, 'Science', 'hard'],
+        [plain, null, null],
+      ] as const) {
+        const expected = { title: 'Pub Quiz', category, difficulty };
+        expect(toView(room, 'player', 'p1')).toMatchObject(expected);
+        expect(toView(room, 'host')).toMatchObject(expected);
+      }
+    }
+  });
+
   it('carries the set’s category and difficulty for the title card, null when unset', () => {
     const set = { ...makeSet(), category: 'Science', difficulty: 'hard' as const };
     expect(toView(midGame('QUESTION', { set }), 'screen')).toMatchObject({

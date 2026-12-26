@@ -10,6 +10,24 @@ Handoff log, one entry per feature or bug. Newest first. Template:
 **How to try it:** exact commands / URLs / which devices
 ```
 
+## F197 — Category and level on the phones (2026-12-26)
+**What changed:**
+- `SetStrip`: one slim line at the very top of the player's phone and the remote, "Animals · Easy", in every phase. A set with no category shows its title; Free play shows "Free play".
+- A long name is cut and the level never is. Holding the line, or reaching it with the keyboard, lays the full text over the page.
+- `HostView` and `PlayerView` now carry `category` and `difficulty`, and `PlayerView` carries `title`. The remote's tabs stick below the strip.
+
+**Decisions:** the F197 rows dated 2026-12-26 in DECISIONS.md.
+
+**Checks:** format check, lint, typecheck, test and build pass.
+
+**Playtest:** headless Chromium, `.playtest/F197/run.mjs` and `long.mjs`: the phone at 320×568 and 667×375, the remote at 320×568, 375×667 and 1280×800. The strip stays 28px (24px on a short window), a 40-letter category is cut at 320 and shown in full while held, and the page height does not change. No console errors.
+
+**Notes for next session:** every built-in category fits at 320px, so the hold only matters for long custom names.
+
+**Kim checks:** on a real phone, hold a long name and check that no phone menu or text selection appears.
+
+**How to try it:** `npm run dev`, host any category and join on a phone.
+
 ## F196 — Pinned category search (2026-12-26)
 **What changed:**
 - `CategoryPicker`: the search box sticks to the top of the page or dialog while the list scrolls, in a 2px amber outline with a 44px **Clear search** button. Host a game and New game both get it.
