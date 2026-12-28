@@ -35,6 +35,9 @@ jobs:
       - name: install
         run: npm ci
 
+      - name: audit
+        run: npm audit --omit=dev --audit-level=high
+
       - name: format check
         run: npm run format:check
 
