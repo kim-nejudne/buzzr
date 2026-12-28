@@ -6,6 +6,7 @@ import { DIFFICULTIES } from '../../../shared/constants.js';
 import { SAMPLE_SET_ID } from '../../../shared/sampleSet.js';
 import type { Difficulty, QuestionSet } from '../../../shared/types.js';
 import { keywordEmoji } from './categoryEmoji.js';
+import { compareCategories } from './setFilter.js';
 import { DIFFICULTY_LABELS, questionCount } from './setLabels.js';
 
 /** The emoji of a built-in with none stored and no keyword, and of the sample, and of a My set. */
@@ -45,7 +46,7 @@ export type PickerItem = CategoryCard | SetTile;
 export interface PickerSections {
   /** This browser's sets, in the order given (newest first). */
   yours: SetTile[];
-  /** The built-in cards and tiles, each where its first set stood. */
+  /** The built-in cards and tiles by category, A–Z; the tiles without one (the sample) first. */
   builtIn: PickerItem[];
 }
 
@@ -119,7 +120,14 @@ export function pickerSections(
     const emoji = builtInTileEmoji(set, categoryEmoji);
     items.push({ kind: 'tile', key: keyOf(set), set, emoji, mine: false });
   }
+  // Stable, so a category's card stays ahead of its own loose tiles.
+  items.sort((a, b) => compareCategories(categoryOf(a), categoryOf(b)));
   return { yours, builtIn: items };
+}
+
+/** An item's category, or '' for a tile without one. */
+function categoryOf(item: PickerItem): string {
+  return item.kind === 'category' ? item.name : (item.set.category?.trim() ?? '');
 }
 
 /** The card's levels that have a set, Easy to Hard. */

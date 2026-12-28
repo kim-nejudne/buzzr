@@ -68,7 +68,7 @@ const byLevel = (a: QuestionSet, b: QuestionSet) =>
 
 /**
  * Every set list (DECISIONS F55): a search box, difficulty chips, then the sets that match, grouped
- * by category in the order given. Enter in the search box picks the one set left.
+ * by category, A–Z. Enter in the search box picks the one set left.
  */
 export function SetBrowser(props: SelectProps | ActionProps | CatalogueProps) {
   const { sets, id, detail, keyOf = (set) => set.id, listClassName = '', className = '' } = props;

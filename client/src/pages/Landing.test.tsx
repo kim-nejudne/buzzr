@@ -361,7 +361,7 @@ describe('Host a game', () => {
       .getAllByRole<HTMLInputElement>('radio')
       .map((radio) => radio.getAttribute('aria-label'));
 
-  it('Host a game shows Your sets above Built-in, one card per category, the last edited set picked', async () => {
+  it('Host a game shows Your sets above Built-in, one card per category A–Z, the last edited set picked', async () => {
     await db.sets.add(quiz);
     renderLanding();
     await openPicker();
@@ -370,7 +370,8 @@ describe('Host a game', () => {
     expect(yours.compareDocumentPosition(builtIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(radioNames(yours)).toEqual(['Pub quiz']);
     // The sample is a tile, then each category is one card with its three levels.
-    expect(radioNames(builtIn)).toEqual([SAMPLE_SET.title, ...STARTER_SETS.map((s) => s.title)]);
+    const byCategory = [...STARTER_SETS].sort((a, b) => a.category!.localeCompare(b.category!));
+    expect(radioNames(builtIn)).toEqual([SAMPLE_SET.title, ...byCategory.map((s) => s.title)]);
     expect(within(builtIn).getAllByRole('group')).toHaveLength(20);
     const animals = within(builtIn).getByRole('group', { name: 'Animals' });
     expect(radioNames(animals)).toEqual(['Animals – Easy', 'Animals – Medium', 'Animals – Hard']);

@@ -54,11 +54,10 @@ describe('SetBrowser picker', () => {
     expect(order.slice(1, 5).map((b) => b.textContent)).toEqual(['Easy', 'Medium', 'Hard', 'None']);
   });
 
-  it('groups the sets by category, the sample under Other first', () => {
+  it('groups the sets by category, A–Z, the sample under Other', () => {
     render(<Picker />);
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      NO_CATEGORY,
-      ...new Set(BUILT_IN_SETS.slice(1).map((s) => s.category!)),
+      ...[...new Set(BUILT_IN_SETS.map((s) => s.category ?? NO_CATEGORY))].sort(),
     ]);
     const animals = within(screen.getByRole('group', { name: 'Animals' }));
     expect(animals.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([

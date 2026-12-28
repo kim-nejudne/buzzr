@@ -152,11 +152,14 @@ const bodyOf = (fetch: ReturnType<typeof stubServer>, call = 0) =>
   };
 
 describe('Set list tabs', () => {
-  it('opens on Built-in when My sets is empty, listing the sample then the 60 starters', async () => {
+  it('opens on Built-in when My sets is empty, listing the sample and the 60 starters by category, A–Z', async () => {
     renderSets();
     expect(await selectedTab()).toBe('Built-in');
     await card(SAMPLE_SET.title);
-    expect(cardTitles()).toEqual(BUILT_IN_SETS.map((s) => s.title));
+    const byCategory = [...BUILT_IN_SETS].sort((a, b) =>
+      (a.category ?? 'Other').localeCompare(b.category ?? 'Other'),
+    );
+    expect(cardTitles()).toEqual(byCategory.map((s) => s.title));
     expect(cardTitles()).toHaveLength(61);
     expect(screen.getByRole('tabpanel', { name: 'Built-in 61' })).toBeTruthy();
   });
@@ -272,11 +275,11 @@ describe('Set list tabs', () => {
     expect(words[0]!.closest('label')!.parentElement!.className.split(' ')).toContain('flex');
   });
 
-  it('lists one row per category with its emoji and question total, the sample under Other', async () => {
+  it('lists one row per category, A–Z, with its emoji and question total, the sample under Other', async () => {
     renderSets();
     await card(SAMPLE_SET.title);
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Other', ...new Set(STARTER_SETS.map((s) => s.category!))]);
+    expect(headings).toEqual(['Other', ...new Set(STARTER_SETS.map((s) => s.category!))].sort());
     const animals = screen.getByRole('group', { name: 'Animals' });
     expect(
       within(animals)
@@ -434,11 +437,11 @@ describe("Built-in tab from the server's list (F104)", () => {
       Response.json({ sets, sampleHidden });
   const down = () => Response.json({ error: 'Down' }, { status: 503 });
 
-  it("lists the sample, then the server's sets, with the server's count", async () => {
+  it("lists the sample and the server's sets, with the server's count", async () => {
     serveBuiltIns(list([SERVER_SET]));
     renderSets();
     await card(SERVER_SET.title);
-    expect(cardTitles()).toEqual([SAMPLE_SET.title, SERVER_SET.title]);
+    expect(cardTitles()).toEqual([SERVER_SET.title, SAMPLE_SET.title]);
     expect(tab('Built-in').textContent).toBe('Built-in 2');
   });
 
@@ -1314,7 +1317,7 @@ describe('Admin tools on the Built-in tab (F106)', () => {
     const posted = fetch.mock.calls.find(([url]) => url === '/api/admin/built-in-sets/import')!;
     expect((posted[1] as RequestInit).body).toBe(text);
     await card(NEW_SET.title);
-    expect(cardTitles()).toEqual([SAMPLE_SET.title, SERVER_SET.title, NEW_SET.title]);
+    expect(cardTitles()).toEqual([SERVER_SET.title, NEW_SET.title, SAMPLE_SET.title]);
   });
 
   it(`refuses a file over ${ADMIN_IMPORT_MAX_BYTES / 1024 / 1024} MB without sending it`, async () => {
@@ -1351,7 +1354,7 @@ describe('Admin tools on the Built-in tab (F106)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide sample' }));
     await waitFor(() => expect(cardTitles()).toEqual([SERVER_SET.title]));
     fireEvent.click(await screen.findByRole('button', { name: 'Show sample' }));
-    await waitFor(() => expect(cardTitles()).toEqual([SAMPLE_SET.title, SERVER_SET.title]));
+    await waitFor(() => expect(cardTitles()).toEqual([SERVER_SET.title, SAMPLE_SET.title]));
     expect(screen.getByRole('button', { name: 'Hide sample' })).toBeTruthy();
     const bodies = fetch.mock.calls
       .filter(([url]) => url === '/api/admin/sample-hidden')
@@ -1381,7 +1384,7 @@ describe('Admin tools on the Built-in tab (F106)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide sample' }));
     expect(await toast('alert')).toBe(ADMIN_SESSION_ENDED_ERROR);
     await waitFor(() => expect(tools()).toBeNull());
-    expect(cardTitles()).toEqual([SAMPLE_SET.title, SERVER_SET.title]);
+    expect(cardTitles()).toEqual([SERVER_SET.title, SAMPLE_SET.title]);
   });
 
   it("another failure shows the server's message and keeps the list", async () => {
@@ -1393,6 +1396,6 @@ describe('Admin tools on the Built-in tab (F106)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Confirm delete' }));
     expect(await toast('alert')).toBe('Nope');
     expect(tools()).not.toBeNull();
-    expect(cardTitles()).toEqual([SAMPLE_SET.title, SERVER_SET.title]);
+    expect(cardTitles()).toEqual([SERVER_SET.title, SAMPLE_SET.title]);
   });
 });

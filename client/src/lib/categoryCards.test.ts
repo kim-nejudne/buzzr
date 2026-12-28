@@ -71,6 +71,30 @@ describe('pickerSections', () => {
     expect(findPick(sections([], [level('x', 'A', 'easy')]), 'k:x')).toBeTruthy();
   });
 
+  it('goes A–Z by category, a loose tile beside its card and uncategorised tiles first', () => {
+    const { builtIn } = sections(
+      [],
+      [
+        level('w', 'Who Said It? Part 2', 'easy'),
+        level('m', 'math', 'easy'),
+        set('m-free', { category: 'Math' }),
+        level('w1', 'Who Said It?', 'easy'),
+        level('b', 'Boats', 'easy'),
+        set('loose'),
+        level('n', '90s Hits', 'easy'),
+      ],
+    );
+    expect(builtIn.map(label)).toEqual([
+      'tile loose',
+      'card 90s Hits',
+      'card Boats',
+      'card math',
+      'tile m-free',
+      'card Who Said It?',
+      'card Who Said It? Part 2',
+    ]);
+  });
+
   it('a levelled set with no category is a tile', () => {
     const { builtIn } = sections([], [set('loose', { difficulty: 'easy' })]);
     expect(builtIn.map(label)).toEqual(['tile loose']);
@@ -96,7 +120,7 @@ describe('emoji', () => {
       ],
       { math: '🦉' },
     );
-    expect(builtIn.map((item) => item.emoji)).toEqual(['🦉', '🧠', '🎬', '🎯']);
+    expect(builtIn.map((item) => item.emoji)).toEqual(['🧠', '🦉', '🎬', '🎯']);
   });
 
   it('the sample is 🎲, even with a stored emoji for its category', () => {
@@ -114,7 +138,7 @@ describe('emoji', () => {
       ],
       { rivers: '🌊' },
     );
-    expect(builtIn.map((item) => item.emoji)).toEqual(['🌊', '🎬', '🎯']);
+    expect(builtIn.map((item) => item.emoji)).toEqual(['🎯', '🌊', '🎬']);
   });
 
   it("this browser's sets use the keyword map on their category, then title, else 📝", () => {

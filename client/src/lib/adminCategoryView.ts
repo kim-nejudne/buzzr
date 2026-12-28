@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/types.js';
 import { categoryKey } from './adminCategories.js';
 import { cost, ended, levelText, stageText } from './generationJob.js';
+import { compareCategories } from './setFilter.js';
 
 export type LevelStatus = AdminCategoryLevel['status'] | 'generating' | 'failed';
 
@@ -117,9 +118,6 @@ export function dotState(row: Row): DotState {
 
 export type Badge = 'Generating' | 'Failed' | 'Needs review' | 'Hidden';
 
-/** The badges that ask the admin to act, which put a category at the top of the list. */
-const ATTENTION: readonly Badge[] = ['Generating', 'Failed', 'Needs review'];
-
 /**
  * The one badge of a list row, by urgency, or null for a category that needs nothing. Hidden
  * (F126) comes last: a hidden category that needs review says so, and the Hidden chip finds it.
@@ -132,23 +130,13 @@ export function categoryBadge(category: AdminCategory): Badge | null {
   return null;
 }
 
-/** The category's badge asks the admin to act: Hidden alone does not. */
-export const needsAttention = (category: AdminCategory): boolean => {
-  const badge = categoryBadge(category);
-  return badge !== null && ATTENTION.includes(badge);
-};
-
 /** Every question of the category, live and draft. */
 export const totalQuestions = (category: AdminCategory): number =>
   category.levels.reduce((sum, l) => sum + l.questions, 0);
 
-/** The list's order: categories that need attention first (ADM-03), then the rest, each by name. */
+/** The list's order: by name, A–Z. */
 export function listOrder(categories: AdminCategory[]): AdminCategory[] {
-  const byName = (a: AdminCategory, b: AdminCategory) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-  const flagged = categories.filter(needsAttention).sort(byName);
-  const rest = categories.filter((c) => !needsAttention(c)).sort(byName);
-  return [...flagged, ...rest];
+  return [...categories].sort((a, b) => compareCategories(a.name, b.name));
 }
 
 /** The category named in the URL, whatever its case. */

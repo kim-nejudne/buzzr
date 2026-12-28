@@ -82,7 +82,7 @@ const putBody = (fetch: { mock: { calls: unknown[] } }) =>
   };
 
 describe('NewGamePicker', () => {
-  it("shows this browser's sets newest first as Your sets, then the built-in cards, the newest picked and drafts marked", async () => {
+  it("shows this browser's sets newest first as Your sets, then the built-in cards A–Z, the newest picked and drafts marked", async () => {
     renderPicker();
     const radios = await options();
     expect(radios).toHaveLength(2 + 1 + STARTER_SETS.length);
@@ -94,7 +94,9 @@ describe('NewGamePicker', () => {
     const builtIn = within(dialog()).getByRole('group', { name: 'Built-in' });
     expect(names(within(builtIn).getAllByRole('radio'))).toEqual([
       SAMPLE_SET.title,
-      ...STARTER_SETS.map((set) => set.title),
+      ...[...STARTER_SETS]
+        .sort((a, b) => a.category!.localeCompare(b.category!))
+        .map((set) => set.title),
     ]);
     expect(within(builtIn).getAllByRole('group')).toHaveLength(20);
     expect(radios[0]!.checked).toBe(true);

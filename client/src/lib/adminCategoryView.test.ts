@@ -123,27 +123,23 @@ describe('categoryBadge', () => {
 });
 
 describe('listOrder', () => {
-  it('puts the categories with a badge first, then the rest, each by name', () => {
+  it('is A–Z ignoring case, whatever a category needs', () => {
     const review = level({ setId: 'r', status: 'new', reviewed: false });
     const list = [
       cat('Comics'),
       cat('zebras', { levels: [review] }),
-      cat('Animals'),
+      cat('Animals', { hidden: true }),
       cat('Moons', { levels: [], job: job() }),
       cat('beaches'),
     ];
     expect(listOrder(list).map((c) => c.name)).toEqual([
-      'Moons',
-      'zebras',
       'Animals',
       'beaches',
       'Comics',
+      'Moons',
+      'zebras',
     ]);
-  });
-
-  it('does not lift a category that is only Hidden: hiding needs no attention (F126)', () => {
-    const list = [cat('Comics'), cat('Animals', { hidden: true }), cat('Moons', { job: job() })];
-    expect(listOrder(list).map((c) => c.name)).toEqual(['Moons', 'Animals', 'Comics']);
+    expect(list[0]!.name).toBe('Comics');
   });
 });
 

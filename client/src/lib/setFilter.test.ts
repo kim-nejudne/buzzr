@@ -98,28 +98,30 @@ describe('filterSets on the built-in library', () => {
 });
 
 describe('groupByCategory', () => {
-  it('groups by category, in the order each first appears, keeping the list order', () => {
+  it('groups by category, A–Z ignoring case, keeping the list order inside each', () => {
     const groups = groupByCategory([
-      set('1', 'Cats', 'Animals'),
-      set('2', 'Tagalog films', 'Movies'),
-      set('3', 'Dogs', 'Animals'),
+      set('1', 'Tagalog films', 'Movies'),
+      set('2', 'Cats', 'animals'),
+      set('3', 'Dogs', 'animals'),
       set('4', 'Oscars', 'Movies'),
+      set('5', 'Boats', 'Boats'),
     ]);
     expect(groups.map((g) => [g.category, titles(g.sets)])).toEqual([
-      ['Animals', ['Cats', 'Dogs']],
+      ['animals', ['Cats', 'Dogs']],
+      ['Boats', ['Boats']],
       ['Movies', ['Tagalog films', 'Oscars']],
     ]);
   });
 
-  it(`puts sets without a category under "${NO_CATEGORY}", where the first of them stood`, () => {
+  it(`puts sets without a category under "${NO_CATEGORY}", in its A–Z place`, () => {
     const groups = groupByCategory([
       set('1', 'Pub quiz'),
       set('2', 'Cats', 'Animals'),
       set('3', 'Blank category', '  '),
     ]);
     expect(groups.map((g) => [g.category, titles(g.sets)])).toEqual([
-      [NO_CATEGORY, ['Pub quiz', 'Blank category']],
       ['Animals', ['Cats']],
+      [NO_CATEGORY, ['Pub quiz', 'Blank category']],
     ]);
   });
 
@@ -135,16 +137,18 @@ describe('groupByCategory', () => {
     expect(groups.map((g) => [g.category, titles(g.sets)])).toEqual([['Science', ['A', 'B']]]);
   });
 
-  it('keeps the built-in order: the sample, then each category at Easy, Medium and Hard', () => {
+  it('lists the built-ins A–Z, each category at Easy, Medium and Hard, the sample under Other', () => {
     const groups = groupByCategory(BUILT_IN_SETS);
-    expect(groups).toHaveLength(21);
-    expect(groups[0]).toEqual({ category: NO_CATEGORY, sets: [BUILT_IN_SETS[0]] });
-    expect(titles(groups[1]!.sets)).toEqual([
+    const names = groups.map((g) => g.category);
+    expect(names).toHaveLength(21);
+    expect(names).toEqual([...names].sort());
+    expect(titles(groups[0]!.sets)).toEqual([
       'Animals – Easy',
       'Animals – Medium',
       'Animals – Hard',
     ]);
-    expect(groups.flatMap((g) => g.sets)).toEqual(BUILT_IN_SETS);
+    expect(groups.find((g) => g.category === NO_CATEGORY)!.sets).toEqual([BUILT_IN_SETS[0]]);
+    expect(groups.flatMap((g) => g.sets)).toHaveLength(BUILT_IN_SETS.length);
   });
 
   it('returns no groups for no sets', () => {

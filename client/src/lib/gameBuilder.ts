@@ -78,9 +78,7 @@ function playable(sets: readonly QuestionSet[]): QuestionSet[] {
 
 /** The categories the builder offers, one per spelling ignoring case, A–Z. */
 export function builderCategories(sets: readonly QuestionSet[]): string[] {
-  return groupByCategory(playable(sets))
-    .map((group) => group.category)
-    .sort((a, b) => a.localeCompare(b));
+  return groupByCategory(playable(sets)).map((group) => group.category);
 }
 
 /**

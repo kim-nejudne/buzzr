@@ -197,7 +197,7 @@ function ListFilters({
 /**
  * The signed-in admin's category list (F111, F120): **Add category** (the form lives on
  * `/admin/generate` since F115), a banner linking to a running generation's progress, and a
- * compact row per category, those that need attention first. Each row opens the category page,
+ * compact row per category, A–Z. Each row opens the category page,
  * where its levels and actions are. `/admin` on a phone; the list pane from `lg`.
  */
 export function AdminCategories({ showCounts = false }: { showCounts?: boolean } = {}) {

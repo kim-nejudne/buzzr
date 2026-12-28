@@ -268,29 +268,29 @@ describe('Admin category list', () => {
     expect(screen.queryByRole('link', { name: /^Generating/ })).toBeNull();
   });
 
-  it('puts the categories with a failed job or an unreviewed draft first, then the rest by name', async () => {
+  it('lists the categories A–Z, a failed job or an unreviewed draft in its place', async () => {
     await renderDashboard({ [CATEGORIES]: [catalog(MIXED)] });
     expect(rowLinks().map((a) => a.getAttribute('href'))).toEqual([
-      '/admin/categories/Moons',
-      '/admin/categories/Zebras',
       '/admin/categories/Animals',
+      '/admin/categories/Moons',
       '/admin/categories/Rivers',
+      '/admin/categories/Zebras',
     ]);
   });
 
   it('makes each row one link holding the name, a dot per level, the question total and one badge', async () => {
     await renderDashboard({ [CATEGORIES]: [catalog(MIXED)] });
     expect(rowLinks().map((a) => a.textContent)).toEqual([
-      'MoonsEasy failed. 0 questionsFailed',
-      'ZebrasEasy live, Medium needs review. 30 questionsNeeds review',
       'AnimalsEasy live. 15 questions',
+      'MoonsEasy failed. 0 questionsFailed',
       'RiversEasy live, Medium draft, Hard draft. 43 questions',
+      'ZebrasEasy live, Medium needs review. 30 questionsNeeds review',
     ]);
     // The dots, in level order, each with its state.
     const dots = (i: number) =>
       [...rowLinks()[i]!.querySelectorAll('[title]')].map((d) => d.getAttribute('title'));
-    expect(dots(1)).toEqual(['Easy: live', 'Medium: needs review']);
-    expect(dots(3)).toEqual(['Easy: live', 'Medium: draft', 'Hard: draft']);
+    expect(dots(2)).toEqual(['Easy: live', 'Medium: draft', 'Hard: draft']);
+    expect(dots(3)).toEqual(['Easy: live', 'Medium: needs review']);
     // A state takes ground type on its ink (F183): amber for review, stop for failed.
     expect(screen.getByText('Needs review').className).toMatch(
       /\bbg-accent\b.*\btext-accent-ink\b/,
@@ -317,9 +317,9 @@ describe('Admin category list', () => {
     await screen.findByRole('list', { name: 'Categories' });
     expect(rowLinks().map((a) => a.getAttribute('aria-current'))).toEqual([
       null,
+      null,
+      null,
       'page',
-      null,
-      null,
     ]);
     unstubMedia();
   });
@@ -448,8 +448,7 @@ describe('Admin list search and filters (F121)', () => {
     });
     const row = rowLinks().find((a) => a.textContent!.startsWith('Rivers'))!;
     expect(within(row).getByText('Hidden')).toBeTruthy();
-    // Hidden needs no attention, so it stays among the rest, by name.
-    expect(rowNames()).toEqual(['Moons', 'Zebras', 'Animals', 'Rivers']);
+    expect(rowNames()).toEqual(['Animals', 'Moons', 'Rivers', 'Zebras']);
     expect(chipTexts()).toEqual(['All 4*', 'Needs review 1', 'Generating 0', 'Live 2', 'Hidden 1']);
     fireEvent.click(chip(/^Hidden/));
     expect(rowNames()).toEqual(['Rivers']);
@@ -475,7 +474,7 @@ describe('Admin list search and filters (F121)', () => {
     expect(where()).toBe('/admin?filter=review');
     expect(chip(/^Needs review/).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(chip(/^Live/));
-    expect(rowNames()).toEqual(['Zebras', 'Animals', 'Rivers']);
+    expect(rowNames()).toEqual(['Animals', 'Rivers', 'Zebras']);
     expect(where()).toBe('/admin?filter=live');
     fireEvent.click(chip(/^All/));
     expect(rowLinks()).toHaveLength(4);
@@ -512,12 +511,12 @@ describe('Admin list search and filters (F121)', () => {
       (screen.getByRole('searchbox', { name: 'Search categories' }) as HTMLInputElement).value,
     ).toBe('r');
     expect(chip(/^Live/).getAttribute('aria-pressed')).toBe('true');
-    expect(rowNames()).toEqual(['Zebras', 'Rivers']);
+    expect(rowNames()).toEqual(['Rivers', 'Zebras']);
   });
 
   it('carries the filter and search on each row, and the phone back link returns with them', async () => {
     await renderAt('/admin?filter=live&q=r');
-    const row = rowLinks()[1]!;
+    const row = rowLinks()[0]!;
     expect(row.getAttribute('href')).toBe('/admin/categories/Rivers?filter=live&q=r');
     fireEvent.click(row);
     expect(where()).toBe('/admin/categories/Rivers?filter=live&q=r');

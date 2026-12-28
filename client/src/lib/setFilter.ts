@@ -1,5 +1,5 @@
 // Search, difficulty chips and category groups for every set list (Set list `/sets`; DECISIONS F55).
-// Pure: the lists keep the order they are given in.
+// Pure: categories go A–Z, and the sets inside one keep the order they are given in.
 
 import type { Difficulty, QuestionSet } from '../../../shared/types.js';
 
@@ -22,6 +22,11 @@ export interface CategoryGroup {
   sets: QuestionSet[];
 }
 
+/** The A–Z order of every category list, ignoring case. */
+export function compareCategories(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { sensitivity: 'base' });
+}
+
 /** Lower case without accents, so "CAFÉ" finds "Cafe". */
 function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -41,7 +46,7 @@ export function filterSets(sets: readonly QuestionSet[], filter: SetFilter): Que
 }
 
 /**
- * The sets by category, each group where its first set stood. Spellings that differ only in case
+ * The sets by category, A–Z. Spellings that differ only in case
  * or surrounding spaces share a group, headed by the first spelling; no category goes under "Other",
  * with any set whose category is "Other".
  */
@@ -55,5 +60,5 @@ export function groupByCategory(sets: readonly QuestionSet[]): CategoryGroup[] {
     if (group) group.sets.push(set);
     else groups.set(key, { category, sets: [set] });
   }
-  return [...groups.values()];
+  return [...groups.values()].sort((a, b) => compareCategories(a.category, b.category));
 }
