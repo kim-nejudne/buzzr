@@ -77,7 +77,7 @@ describe('/admin/generate', () => {
     expect(callsTo(calls, CATEGORIES)).toBe(0);
   });
 
-  it('holds the Add category form: names to pick from, the levels at 15 and the levels left today', async () => {
+  it('holds the Add category form: names to pick from, the levels at 10 and the levels left today', async () => {
     await renderAt('/admin/generate', { [CATEGORIES]: [catalog()] });
     expect(screen.getByRole('heading', { level: 1, name: 'Add category' })).toBeTruthy();
     const options = document.querySelectorAll('#admin-category-names option');
@@ -87,7 +87,7 @@ describe('/admin/generate', () => {
       expect(screen.getByRole('checkbox', { name: d })).toHaveProperty('checked', true);
       expect(screen.getByRole('spinbutton', { name: `${d} questions` })).toHaveProperty(
         'value',
-        '15',
+        '10',
       );
     }
     expect(screen.getByText('18 of 20 levels left today (UTC).')).toBeTruthy();
@@ -175,8 +175,8 @@ describe('/admin/generate', () => {
       category: 'Moons',
       guidance: 'Moons of the solar system',
       levels: [
-        { difficulty: 'easy', count: 15 },
-        { difficulty: 'medium', count: 15 },
+        { difficulty: 'easy', count: 10 },
+        { difficulty: 'medium', count: 10 },
       ],
     });
     expect(where()).toBe('/admin/generate?job=job1');

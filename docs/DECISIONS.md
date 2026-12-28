@@ -969,3 +969,4 @@ Each has a recommended answer. Until the owner says otherwise, a feature that hi
 | 2026-12-26 | F189 | A press after a round's end is a false start for the next round, never the last round's buzz | The phone's local press is kept per opening, and the opening number does not change until the next round opens |
 | 2026-12-26 | F189 | The phone's sound button shows only in Free play, and shares the device's stored level with the Screen | A phone makes no sound in a set game, so the button would do nothing there |
 | 2026-12-26 | F189 | A connected Screen silences the phones even if it is muted or still on "Click to start" | The done-when says any connected Screen. The server does not know a Screen's sound level |
+| 2026-12-28 | chore | A generated level asks for 10 questions by default, not 15 (still 5–30) | Kim: "make 10 the default everywhere" |

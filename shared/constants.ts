@@ -227,10 +227,10 @@ export const TYPED_ANSWER_MAX = 80;
 
 // ---------- Question generator (M27) ----------
 
-/** Questions per generated level: 5–30, 15 by default (DECISIONS F108–F112). */
+/** Questions per generated level: 5–30, 10 by default (DECISIONS 2026-12-28). */
 export const GENERATE_COUNT_MIN = 5;
 export const GENERATE_COUNT_MAX = 30;
-export const GENERATE_COUNT_DEFAULT = 15;
+export const GENERATE_COUNT_DEFAULT = 10;
 /** Writing rounds after the first that replace dropped questions (F109). */
 export const GENERATE_EXTRA_ROUNDS = 2;
 /** Web searches the fact checker may run for one level, across all its rounds (F109). */
