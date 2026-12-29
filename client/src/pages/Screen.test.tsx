@@ -737,6 +737,31 @@ describe('Screen', () => {
       expect(screen.queryByRole('status')).toBeNull();
     });
 
+    it('keeps one fixed-height strip under the question, so a buzz never moves it or the choices', () => {
+      const choices = { texts: ['Paris', 'Rome', 'Lima', 'Oslo'] };
+      const strip = () => document.querySelector<HTMLElement>('[data-buzz-strip]')!;
+      const socket = show(questionView({ choices }));
+      const { className } = strip();
+      expect(className).toMatch(/(^| )h-\[/);
+      expect(className).toContain('shrink-0');
+      const column = screen.getByRole('region', { name: 'Choices' }).parentElement!;
+      const above = column.childElementCount;
+      const states: [Partial<ScreenView>, string][] = [
+        [{ phase: 'OPEN' }, 'Buzzers OPEN'],
+        [{ phase: 'BUZZED', winnerId: 'p2' }, 'First to buzz'],
+        [{ phase: 'BUZZED', winnerId: 'p2', lockedOut: ['p2'] }, 'Wrong'],
+        [{ phase: 'OPEN', lockedOut: ['p2'] }, 'locked out'],
+        [{ phase: 'REVEAL', scorerId: 'p1', choices: { ...choices, correct: 0 } }, 'Ana'],
+      ];
+      for (const [state, text] of states) {
+        socket.fire('state', questionView({ choices, openingCounter: 1, ...state }));
+        // The same strip holds each state, and nothing joins the question and choices above it.
+        expect(strip().className).toBe(className);
+        expect(within(strip()).getByText(text)).toBeTruthy();
+        expect(column.childElementCount).toBe(above);
+      }
+    });
+
     it('shows a name of PLAYER_NAME_MAX characters in full, fitted to the banner (F153)', () => {
       const long = player(1, { name: 'B'.repeat(PLAYER_NAME_MAX) });
       show(
@@ -3536,15 +3561,16 @@ describe('legibility on any display (F100)', () => {
       expect(text.className).not.toContain('stage-portrait:flex-none');
     });
 
-    it('put "also buzzed" under the winner’s banner, which stacks', () => {
+    it('keep "also buzzed" inside the winner’s banner, after the name, so it adds no height', () => {
       const { socket } = renderScreen();
       socket.fire('state', states[3]![1]);
       const banner = screen.getByRole('region', { name: 'Buzz result' });
-      expect(banner.className).toContain('stage-portrait:flex-col');
-      const also = screen.getByRole('list', { name: 'Also buzzed' });
-      expect(banner.contains(also)).toBe(false);
-      expect(banner.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(4);
+      expect(banner.className).not.toContain('flex-col');
+      const also = within(banner).getByRole('list', { name: 'Also buzzed' });
+      const name = within(banner).getByRole('heading', { level: 2 });
+      expect(name.compareDocumentPosition(also) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(4);
       expect(also.className).toContain('flex-wrap');
+      expect(also.className).toContain('overflow-hidden');
     });
   });
 

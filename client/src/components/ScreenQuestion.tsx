@@ -49,9 +49,15 @@ const FIGURE = 'font-outlier font-normal tabular-nums';
 const SMALL_FIGURE = 'font-sans font-extrabold tabular-nums';
 
 /**
+ * The strip under the question: one height, whatever it holds, so a buzz never moves or shrinks the
+ * question and its choices. The buzz banner fills it; its floor clears the bulbs on a small display.
+ */
+const BUZZ_STRIP = 'h-[max(calc(3.3*var(--screen-min-figure)),min(12.4cqw,22cqh))] shrink-0';
+
+/**
  * The Screen during a question: its text and image in a card (the number is in the header), then
- * the buzzer status or, once
- * someone has won the buzz, their banner and the "also buzzed" gaps (UI spec, Screen view).
+ * the strip with the buzzer status or, once someone has won the buzz, their banner and the
+ * "also buzzed" gaps (UI spec, Screen view).
  * The answer shows only when the view carries it, which the server allows at REVEAL alone.
  * `imageSrc` replaces the room's image URL, for the set editor's preview of a stored blob.
  * Sizes are in `cqw`/`cqh`. On the Screen no size container wraps it, so they are the window's
@@ -64,8 +70,8 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
   const answeringCountdown = useAnsweringCountdown(view);
   const held = useFalseStartWait(view, view.settings.falseStartMs, view.falseStarts.length > 0);
   const rowRef = useRef<HTMLDivElement>(null);
-  // The length step is the most the text gets; the answer and the banner squeeze the card, so it
-  // shrinks further when its lines would not fit what is left (F52).
+  // The length step is the most the text gets; the choices, the strip and the answer squeeze the
+  // card, so it shrinks further when its lines would not fit what is left (F52).
   useShrinkToFit(
     rowRef,
     'css',
@@ -75,8 +81,11 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
   if (!question) return null;
   const text = question.text.trim();
   const winner = view.players.find((p) => p.id === view.winnerId);
-  // The buzz banner runs the stage's full width, under the question and the rail (`12` F178).
+  // With choices the marked tile is the answer, so the reveal is only the scorer's chip.
+  const answerCard = view.phase === 'REVEAL' && !view.choices;
+  const strip = !view.typed && !answerCard;
   const banner = !view.typed && view.phase === 'BUZZED' ? winner : undefined;
+  const scorer = view.players.find((p) => p.id === view.scorerId);
   const judgedWrong = banner !== undefined && view.lockedOut.includes(banner.id);
 
   return (
@@ -125,13 +134,33 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
               points={question.points}
               players={view.players}
             />
-          ) : view.phase === 'REVEAL' ? (
-            <Reveal
-              // The marked tile is the answer.
-              answer={view.choices ? undefined : question.answer}
-              scorer={view.players.find((p) => p.id === view.scorerId)}
+          ) : (
+            answerCard && <Reveal answer={question.answer} scorer={scorer} />
+          )}
+        </div>
+        <StandingsRail
+          phase={view.phase}
+          players={view.players}
+          show={view.settings.showStandings}
+          teams={view.teams}
+          // The player buzzing in is the rail's blue cursor row, until judged wrong (design.md Controls).
+          cursorId={banner && !judgedWrong ? banner.id : undefined}
+        />
+      </div>
+      {/* The stage's full width, under the question and the rail (`12` F178). */}
+      {strip && (
+        <div data-buzz-strip className={`flex flex-col gap-[1.4cqh] ${BUZZ_STRIP}`}>
+          {banner ? (
+            <BuzzResult
+              winner={banner}
+              judgedWrong={judgedWrong}
+              countdown={countdown}
+              alsoBuzzed={view.alsoBuzzed}
+              players={view.players}
             />
-          ) : banner ? null : (
+          ) : view.phase === 'REVEAL' ? (
+            <Reveal answer={undefined} scorer={scorer} />
+          ) : (
             <>
               {buzzCountdown && view.buzzTimer ? (
                 <BuzzTimeRing countdown={buzzCountdown} seconds={view.buzzTimer.seconds} />
@@ -145,23 +174,6 @@ export function ScreenQuestion({ view, imageSrc }: { view: ScreenView; imageSrc?
             </>
           )}
         </div>
-        <StandingsRail
-          phase={view.phase}
-          players={view.players}
-          show={view.settings.showStandings}
-          teams={view.teams}
-          // The player buzzing in is the rail's blue cursor row, until judged wrong (design.md Controls).
-          cursorId={banner && !judgedWrong ? banner.id : undefined}
-        />
-      </div>
-      {banner && (
-        <BuzzResult
-          winner={banner}
-          judgedWrong={judgedWrong}
-          countdown={countdown}
-          alsoBuzzed={view.alsoBuzzed}
-          players={view.players}
-        />
       )}
     </div>
   );
@@ -525,10 +537,10 @@ interface BuzzResultProps {
 }
 
 /**
- * The buzz banner (`screen-buzz-banner-*.png`, `screen-buzz-wrong-1080.png`): full width, amber with
- * a bulb border in ground, the winner's round swatch, their name in Antonio over "First to buzz", and
- * the countdown on the right. Judged wrong, it turns stop red with the name struck through and the
- * word "Wrong". The players who also buzzed sit under it as chips with their gap.
+ * The buzz banner (`screen-buzz-banner-*.png`, `screen-buzz-wrong-1080.png`): it fills the strip,
+ * amber with a bulb border in ground, the winner's round swatch, their name in Antonio over "First to
+ * buzz", the players who also buzzed as chips with their gap, and the countdown on the right. Judged
+ * wrong, it turns stop red with the name struck through and the word "Wrong".
  */
 function BuzzResult({ winner, judgedWrong, countdown, alsoBuzzed, players }: BuzzResultProps) {
   const others = alsoBuzzed.flatMap((gap) => {
@@ -537,54 +549,53 @@ function BuzzResult({ winner, judgedWrong, countdown, alsoBuzzed, players }: Buz
   });
   const t = useCopy();
   return (
-    <div className="flex shrink-0 flex-col gap-[1.4cqh]">
-      <section
-        aria-label="Buzz result"
-        data-judged={judgedWrong ? 'wrong' : undefined}
-        // Ground on amber or stop, never light type on red (design.md Contrast). The bulbs are the
-        // ground's too; the padding clears their 28px band, so no letter sits under one.
-        className={`bulbs flex items-center gap-[min(2.4cqw,4.27cqh)] px-[max(2.5rem,min(3cqw,5.34cqh))] py-[max(2.25rem,4cqh)] [--bulb-dim:color-mix(in_oklab,var(--color-paper)_40%,transparent)] [--bulb-lit:var(--color-paper)] stage-portrait:flex-col stage-portrait:items-stretch ${
-          judgedWrong ? 'bg-warn text-stop-ink' : 'bg-buzz text-buzz-ink'
-        }`}
-      >
-        {/* Their palette colour, so the player can tell it is them: a ground gap in an ink ring, so
-            a red player's swatch still reads on the stop banner (F154). */}
-        <ColourDot
-          data-player-color
-          color={winner.color}
-          className="size-[min(7cqw,12.4cqh)] border-[min(0.25cqw,0.45cqh)] border-paper ring-2 ring-ink stage-portrait:hidden"
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-[0.6cqh]">
-          {/* Antonio is condensed: the name steps down from this size until it fits the column on
-              one line, and wraps rather than truncates (F153). */}
-          <div className="@container text-[max(var(--screen-min-name),min(7.2cqw,12.8cqh))]">
-            <h2
-              style={{ fontSize: nameFitSize(winner.name, BANNER_NAME) }}
-              className={`min-w-0 pb-[0.04em] font-display leading-none uppercase [overflow-wrap:anywhere] ${
-                judgedWrong ? 'line-through' : ''
-              }`}
-            >
-              {winner.name}
-            </h2>
-          </div>
-          {/* The state's word: buzz is "First to buzz", and a wrong judgement says so (design.md Rules). */}
-          <p className="font-sans text-[max(var(--screen-min-label),min(1.6cqw,2.85cqh))] leading-tight font-bold">
-            {judgedWrong ? t('wrong') : t('firstToBuzz')}
-          </p>
+    <section
+      aria-label="Buzz result"
+      data-judged={judgedWrong ? 'wrong' : undefined}
+      // Ground on amber or stop, never light type on red (design.md Contrast). The bulbs are the
+      // ground's too; the strip's height keeps every letter clear of their 28px band.
+      className={`bulbs flex h-full items-center gap-[min(2.4cqw,4.27cqh)] px-[max(2.5rem,min(3cqw,5.34cqh))] [--bulb-dim:color-mix(in_oklab,var(--color-paper)_40%,transparent)] [--bulb-lit:var(--color-paper)] ${
+        judgedWrong ? 'bg-warn text-stop-ink' : 'bg-buzz text-buzz-ink'
+      }`}
+    >
+      {/* Their palette colour, so the player can tell it is them: a ground gap in an ink ring, so
+          a red player's swatch still reads on the stop banner (F154). */}
+      <ColourDot
+        data-player-color
+        color={winner.color}
+        className="size-[min(5.6cqw,10cqh)] border-[min(0.25cqw,0.45cqh)] border-paper ring-2 ring-ink"
+      />
+      <div className="flex min-w-0 flex-3 flex-col gap-[min(0.3cqw,0.5cqh)]">
+        {/* Antonio is condensed: the name steps down from this size until it fits the column on
+            one line, and wraps rather than truncates (F153). */}
+        <div className="@container text-[max(var(--screen-min-name),min(4.7cqw,8.4cqh))]">
+          <h2
+            style={{ fontSize: nameFitSize(winner.name, BANNER_NAME) }}
+            className={`min-w-0 pb-[0.04em] font-display leading-none uppercase [overflow-wrap:anywhere] ${
+              judgedWrong ? 'line-through' : ''
+            }`}
+          >
+            {winner.name}
+          </h2>
         </div>
-        {countdown && <Countdown countdown={countdown} />}
-      </section>
+        {/* The state's word: buzz is "First to buzz", and a wrong judgement says so (design.md Rules). */}
+        <p className="font-sans text-[max(var(--screen-min-label),min(1.6cqw,2.85cqh))] leading-tight font-bold">
+          {judgedWrong ? t('wrong') : t('firstToBuzz')}
+        </p>
+      </div>
       {others.length > 0 && (
-        <div className="flex max-w-full items-center gap-[min(1cqw,1.78cqh)]">
-          <p className={`shrink-0 text-muted ${SCREEN_LABEL}`}>{t('alsoBuzzed')}</p>
+        <div className="flex min-w-0 flex-2 flex-col gap-[min(0.4cqw,0.7cqh)]">
+          <p className={`shrink-0 ${SCREEN_LABEL}`}>{t('alsoBuzzed')}</p>
+          {/* Quickest first. Chips past the second row (the first on a small display) wrap out of
+              sight, so none is cut in half; the host's remote lists everyone. */}
           <ol
             aria-label="Also buzzed"
-            className="flex min-w-0 flex-wrap gap-[min(0.8cqw,1.43cqh)] overflow-hidden"
+            className="flex max-h-[1.9em] min-w-0 flex-wrap gap-[0.3em] overflow-hidden [@media(min-width:1280px)_and_(min-height:720px)]:max-h-[4.1em] text-[max(var(--screen-min-body),min(1.4cqw,2.5cqh))]"
           >
             {others.map(({ player, gapMs }) => (
               <li
                 key={player.id}
-                className="flex items-center gap-[min(0.5cqw,0.89cqh)] border-2 border-edge bg-surface px-[min(1cqw,1.78cqh)] py-[0.6cqh] text-[max(var(--screen-min-body),min(1.4cqw,2.5cqh))] whitespace-nowrap"
+                className="flex h-[1.9em] items-center gap-[min(0.5cqw,0.89cqh)] border-2 border-edge bg-surface px-[min(1cqw,1.78cqh)] whitespace-nowrap"
               >
                 <ColourDot color={player.color} className={CHIP_DOT} />
                 <span className="font-semibold text-ink">{player.name}</span>
@@ -594,6 +605,7 @@ function BuzzResult({ winner, judgedWrong, countdown, alsoBuzzed, players }: Buz
           </ol>
         </div>
       )}
-    </div>
+      {countdown && <Countdown countdown={countdown} />}
+    </section>
   );
 }
